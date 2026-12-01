@@ -28,7 +28,7 @@ ROOT.mkdir(parents=True, exist_ok=True)
 INBOX.mkdir(exist_ok=True)
 AUDIO = {".wav", ".mp3", ".aif", ".aiff", ".flac", ".m4a", ".ogg"}
 TYPES = ["Álbum", "EP", "Single", "Idea", "Beat", "Otro"]
-_lock = threading.Lock()
+from bloqueo import LOCK as _lock  # común: todos escriben estudio_amigos.json
 
 
 def _now():

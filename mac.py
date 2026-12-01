@@ -23,6 +23,8 @@ from pathlib import Path
 from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
+from permisos import exigir_admin as _admin
+
 CONFIG = Path.home() / "Documents" / "Makoy" / "mac.json"     # preferencias de Makoy (no rutas)
 CONFIG_EXT = Path("/Volumes/EXT/Sistema/Scripts/config.json")   # rutas del EXT: las mantiene el gestor
 RUTAS = ("ext", "bandeja", "descargas", "descargas_en_curso", "juegos", "mis_archivos", "sistema", "accesos", "scripts",
@@ -72,11 +74,6 @@ def cfg():
     c["no_ordenar"] = list(c["no_ordenar"]) + [c[k] for k in ("sistema", "juegos", "bandeja", "descargas", "accesos")]
     _cfg_cache[:] = [time.time(), c]
     return c
-
-
-def _admin(req: Request):
-    if (getattr(req.state, "user", None) or {}).get("role") != "admin":
-        raise HTTPException(403, "Solo Álvaro")
 
 
 def _ext():
@@ -300,7 +297,7 @@ def register(app):
                 "gestor_log": log, "ahora": int(time.time())}
 
     @app.get("/api/mac/archivos")
-    def listar(request: Request, ruta: str = ""):
+    def listar(request: Request, ruta: str = "", orden: str = "nombre"):
         _admin(request)
         e, p = _ext(), _en_ext(ruta)
         if not p.is_dir():
@@ -312,8 +309,16 @@ def register(app):
         except OSError as exc:
             raise HTTPException(503, "No se pudo leer la carpeta. Comprueba el EXT y vuelve a intentarlo.") from exc
         items = [i for i in (_info(x, e) for x in hijos) if i]
-        items.sort(key=lambda i: (not i["dir"], i["name"].lower()))
+        campo = {"tamano": "size", "fecha": "at"}.get(orden)
+        items.sort(key=lambda i: (not i["dir"], -(i[campo] or 0) if campo else 0, i["name"].lower()))
         return {"ruta": "" if p == e else str(p.relative_to(e)), "items": items[:1000], "total": len(items)}
+
+    @app.get("/api/mac/archivos/preview")
+    def vista_previa(request: Request, ruta: str):
+        _admin(request)
+        from archivos import preview
+
+        return preview(_en_ext(ruta))
 
     @app.get("/api/mac/buscar")
     def buscar(request: Request, q: str, ruta: str = ""):

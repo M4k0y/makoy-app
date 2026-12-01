@@ -15,16 +15,46 @@ from datetime import datetime
 from pathlib import Path
 
 from fastapi import File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from nube import ARCHIVOS as ROOT, ESTUDIO as _EST
 INBOX = _EST / "Exportar aquí"
 INDEX = Path.home() / "Documents" / "Makoy" / "archivos.json"
 AUDIO = {".wav", ".mp3", ".aif", ".aiff", ".flac", ".m4a", ".ogg"}
+PREVIEW_MIME = {
+    ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+    ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif",
+    ".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4",
+    ".ogg": "audio/ogg", ".flac": "audio/flac", ".aac": "audio/aac",
+    ".aiff": "audio/aiff", ".aif": "audio/aiff",
+    ".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm",
+    **dict.fromkeys((".txt", ".md", ".csv", ".log", ".json", ".xml", ".yaml", ".yml", ".ini", ".srt", ".html", ".css", ".js", ".py"), "text/plain"),
+}
 ROOT.mkdir(parents=True, exist_ok=True)
 INBOX.mkdir(parents=True, exist_ok=True)
 _lock = threading.Lock()
+
+
+def preview(p: Path):
+    media_type = PREVIEW_MIME.get(p.suffix.lower())
+    if not media_type:
+        raise HTTPException(415, "Formato sin vista previa")
+    if not p.is_file():
+        raise HTTPException(404, "El archivo ya no está disponible")
+    headers = {
+        "Cache-Control": "private, no-store", "Content-Security-Policy": "sandbox",
+    }
+    if media_type == "text/plain":
+        limit = 64 * 1024
+        try:
+            with p.open("rb") as f:
+                data = f.read(limit + 1)
+        except OSError as exc:
+            raise HTTPException(404, "El archivo ya no está disponible") from exc
+        headers["X-Preview-Truncated"] = "1" if len(data) > limit else "0"
+        return PlainTextResponse(data[:limit].decode("utf-8-sig", errors="replace"), headers=headers)
+    return FileResponse(p, media_type=media_type, headers=headers)
 
 
 def _idx():
@@ -115,15 +145,17 @@ def _watch():
         time.sleep(3)
 
 
+_conv_lock = __import__('threading').Lock()
+
+
+from permisos import exigir_admin as admin
+
+
 def register(app, friends, safe_name):
     threading.Thread(target=_watch, daemon=True).start()
 
     def me(req):
         return req.state.user
-
-    def admin(req):
-        if me(req)["role"] != "admin":
-            raise HTTPException(403, "Solo Álvaro")
 
     @app.get("/api/files")
     def ls(req: Request, path: str = ""):
@@ -258,14 +290,28 @@ def register(app, friends, safe_name):
             raise HTTPException(404)
         if u["role"] != "admin" and not _visible_to(_rel(p), _idx()["share"], u["id"]):
             raise HTTPException(404)
+        if fmt == "preview":
+            admin(req)
+            return preview(p)
         src = p
         if fmt in ("wav", "mp3") and p.suffix.lower() in AUDIO and p.suffix.lower() != "." + fmt:
-            cache = p.parent / ".cache"
-            cache.mkdir(exist_ok=True)
-            src = cache / f"{p.stem}.{fmt}"
+            # caché fuera de la carpeta compartida, una por archivo de origen (tema.flac y tema.aiff no se pisan)
+            import hashlib
+            cache = Path.home() / "Library/Caches/Makoy/audio"
+            cache.mkdir(parents=True, exist_ok=True)
+            h = hashlib.sha1(str(p).encode()).hexdigest()[:12]
+            src = cache / f"{p.stem}-{h}.{fmt}"
             if not src.exists() or src.stat().st_mtime < p.stat().st_mtime:
-                args = ["-c:a", "pcm_s24le"] if fmt == "wav" else ["-c:a", "libmp3lame", "-b:a", "320k"]
-                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(p), *args, str(src)], check=True)
+                with _conv_lock:
+                    if not src.exists() or src.stat().st_mtime < p.stat().st_mtime:
+                        args = ["-c:a", "pcm_s24le"] if fmt == "wav" else ["-c:a", "libmp3lame", "-b:a", "320k"]
+                        tmp = src.with_name(src.stem + ".part." + fmt)
+                        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(p), *args, str(tmp)],
+                                           capture_output=True, text=True)
+                        if r.returncode:
+                            tmp.unlink(missing_ok=True)
+                            raise HTTPException(500, "No se ha podido convertir el audio: " + (r.stderr.strip()[-200:] or "ffmpeg falló"))
+                        tmp.replace(src)
         inline_ok = src.suffix.lower() in (AUDIO | {".png", ".jpg", ".jpeg", ".pdf"})
         return FileResponse(src, filename=src.name if (dl or not inline_ok) else None,
                             content_disposition_type="attachment" if (dl or not inline_ok) else "inline")

@@ -86,7 +86,7 @@ async function renderProfile(box, uid, inline) {
   box.querySelector("#spPlay")?.addEventListener("click", () => Player2.play(d.top, 0));
   box.querySelector(".sp-x")?.addEventListener("click", closeProfile);
   box.querySelector("#spMsg")?.addEventListener("click", () => { closeProfile(); openChat(uid); });
-  box.querySelector("#spEdit")?.addEventListener("click", () => { closeProfile(); const el = $("#tab-perfil"); el.dataset.edit = 1; go("perfil"); MODULES.perfil(el); });
+  box.querySelector("#spEdit")?.addEventListener("click", () => { closeProfile(); const el = $("#tab-perfil"); el.dataset.edit = 1; go("perfil"); });
   box.querySelector("#spNew")?.addEventListener("click", () => pfNew(() => renderProfile(box, uid, inline)));
   if (uid === ME.id && ME.role === "admin" && !box.querySelector("#spFam")) {
     box.querySelector(".sp-act")?.insertAdjacentHTML("afterend", `<button class="ghost sp-fam" id="spFam">Mi perfil para la familia</button>`);
@@ -161,10 +161,9 @@ function pfNew(done, esp = "") {
 }
 
 /* Mi perfil: se ve como lo ven los demás; «Editar perfil» abre el editor */
-const _pfEdit = MODULES.perfil;
 MODULES.perfil = async el => {
   if (!el.dataset.edit) return renderProfile(el, ME.id, true);
-  await _pfEdit(el);
+  await editProfile(el);
   const p = SOC.people[ME.id] || {};
   el.insertAdjacentHTML("afterbegin", `<button class="ghost back" id="pfBack">‹ Mi perfil</button>`);
   el.querySelector("#pfBack").onclick = () => { delete el.dataset.edit; MODULES.perfil(el); };

@@ -2,7 +2,18 @@ import {$, api, esc, problem, status} from "./apps_sueltas.js";
 
 const library = $("#library");
 const manager = $("#manager");
+const recent = $("#recent");
+const modeButton = $("#game-mode");
 const mac = "/api/mac";
+const modePath = mac + "/modo-juego";
+const storageKey = "makoy.arena.favorites";
+const gameKey = game => game.id || game.ruta;
+const fallbackCover = "/static/iconos/arena-512.png";
+const favorites = new Set();
+try {
+  for (const key of JSON.parse(localStorage.getItem(storageKey) || "[]")) favorites.add(key);
+} catch {}
+let favoritesOnly = false;
 let games = [];
 let libraryError = null;
 let pending = false;
@@ -61,28 +72,68 @@ function renderGames() {
     return;
   }
   const filter = $("#filter").value.trim().toLocaleLowerCase("es");
-  const matches = games.filter(j => j.nombre.toLocaleLowerCase("es").includes(filter));
+  const matches = games.filter(j => (!favoritesOnly || favorites.has(gameKey(j))) &&
+    j.nombre.toLocaleLowerCase("es").includes(filter));
+  const order = $("#sort").value;
+  matches.sort((a, b) => (order === "recent" ? b.ultima_partida - a.ultima_partida
+    : order === "hours" ? b.segundos_jugados - a.segundos_jugados : 0) || a.nombre.localeCompare(b.nombre, "es"));
+  const empty = !games.length ? "No se encontraron juegos. Comprueba que EXT esté conectado."
+    : favoritesOnly && !filter ? "Marca un juego con la estrella para guardarlo aquí." : "No hay coincidencias.";
   $("#overview").textContent = `${games.length} en la biblioteca · ${games.filter(j => j.abierto).length} abiertos`;
   const open = new Set([...library.querySelectorAll("details[open]")].map(d => d.dataset.settings));
   library.innerHTML = matches.length ? matches.map((j, i) => {
     const state = j.abierto ? (j.tapada ? "Abierto · ventana tapada" : j.fps == null ? "Abierto" : `Abierto · ${j.fps} FPS`)
       : j.compilando ? "Compilando…" : j.error || (j.log_at ? `Última sesión: ${new Date(j.log_at * 1000).toLocaleDateString("es-ES")}` : "");
-    return `<article class="panel game${j.abierto ? " active" : ""}" data-index="${i}">
-      <h3>${esc(j.nombre)}</h3>
+    return `<article class="game${j.abierto ? " active" : ""}" data-index="${i}">
+      <img class="game-cover" loading="lazy" decoding="async" src="${esc(j.portada || fallbackCover)}" alt="">
+      <div class="game-content">
+      <div class="bar"><h3 class="grow">${esc(j.nombre)}</h3>
+        <button type="button" class="star" data-favorite aria-label="Favorito: ${esc(j.nombre)}" aria-pressed="${favorites.has(gameKey(j))}">${favorites.has(gameKey(j)) ? "★" : "☆"}</button>
+      </div>
       <p class="muted">${esc(played(j.segundos_jugados))}</p>
       ${state ? `<p class="${j.error && !j.abierto ? "error" : "muted"}">${esc(state)}</p>` : ""}
       <div class="bar">${j.abierto ? '<button data-action="cerrar">Cerrar</button>' : j.compilando ? "" :
-        '<button class="primary" data-action="abrir">Jugar</button><button data-action="lanzador">Abrir lanzador</button>'}</div>
+        '<button class="primary" data-action="modo">Jugar</button><button data-action="abrir">Abrir</button><button data-action="lanzador">Abrir lanzador</button>'}</div>
       ${settings(j)}
-    </article>`;
-  }).join("") : `<p class="muted">${games.length ? "No hay coincidencias." : "No se encontraron juegos. Comprueba que EXT esté conectado."}</p>`;
+    </div></article>`;
+  }).join("") : `<p class="muted">${empty}</p>`;
 
   for (const card of library.querySelectorAll("article")) {
     const j = matches[Number(card.dataset.index)];
+    $("img", card).onerror = event => {
+      const img = event.currentTarget;
+      img.onerror = null;
+      img.src = fallbackCover;
+    };
+    const star = $("[data-favorite]", card);
+    star.onclick = () => {
+      const key = gameKey(j);
+      if (favorites.has(key)) favorites.delete(key);
+      else favorites.add(key);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify([...favorites]));
+      } catch {
+        status("Los favoritos se conservarán mientras esta página siga abierta.", true);
+      }
+      if (favoritesOnly && !favorites.has(key)) {
+        renderGames();
+        $("#favorites").focus();
+      } else {
+        star.setAttribute("aria-pressed", String(favorites.has(key)));
+        star.textContent = favorites.has(key) ? "★" : "☆";
+      }
+    };
     for (const button of card.querySelectorAll("[data-action]")) {
       button.onclick = () => {
         const name = button.dataset.action;
         if (name === "cerrar" && !confirm("¿Cerrar el juego? Guarda antes la partida.")) return;
+        if (name === "modo") {
+          if (modeButton.getAttribute("aria-pressed") !== "true" &&
+              !confirm("¿Jugar con Modo juego? Se cerrarán apps de fondo y se pausarán las compilaciones y descargas activas.")) return;
+          action(button, () => api(mac + "/abrir", {ruta: j.ruta, id: j.id, modo_juego: true}),
+            "Modo juego activado. Apertura solicitada en el Mac.");
+          return;
+        }
         action(button, () => api(`${mac}/juego/${name === "cerrar" ? "cerrar" : "abrir"}`, {
           ruta: j.ruta, id: j.id, lanzador: name === "lanzador",
         }), name === "cerrar" ? "Cierre solicitado en el Mac." : "Apertura solicitada en el Mac.");
@@ -108,16 +159,71 @@ function renderGames() {
   }
 }
 
+function renderActivity() {
+  const candidates = games.filter(j => (j.abierto || j.ultima_partida) && !j.compilando)
+    .sort((a, b) => Number(b.abierto) - Number(a.abierto) || b.ultima_partida - a.ultima_partida).slice(0, 4);
+  $("#continue").hidden = !candidates.length;
+  recent.innerHTML = candidates.map((j, i) => `<article>
+    <img src="${esc(j.portada || fallbackCover)}" alt="" width="58" height="58">
+    <div><h3>${esc(j.nombre)}</h3><small>${j.abierto ? "Ahora en el Mac" : esc(new Date(j.ultima_partida * 1000).toLocaleDateString("es-ES"))}</small></div>
+    ${j.abierto ? "" : `<button data-index="${i}">Jugar</button>`}</article>`).join("");
+  for (const button of recent.querySelectorAll("button")) {
+    const j = candidates[Number(button.dataset.index)];
+    button.onclick = () => action(button, () => api(mac + "/juego/abrir", {ruta: j.ruta, id: j.id}), "Apertura solicitada en el Mac.");
+  }
+  const week = games.filter(j => j.segundos_semana > 0).sort((a, b) => b.segundos_semana - a.segundos_semana);
+  const total = week.reduce((sum, j) => sum + j.segundos_semana, 0);
+  $("#week").innerHTML = total ? `<p><strong>${esc(played(total))}</strong><br><span class="muted">Tiempo desde el lunes</span></p>
+    <p><strong>${week.length}</strong><br><span class="muted">Juegos jugados</span></p>
+    <p><strong>${esc(week[0].nombre)}</strong><br><span class="muted">Más jugado</span></p>`
+    : '<p class="muted">Aún no hay tiempo registrado desde el lunes.</p>';
+}
+
+function renderMode(mode) {
+  modeButton.disabled = false;
+  modeButton.removeAttribute("title");
+  modeButton.setAttribute("aria-pressed", String(!!mode.activo));
+  modeButton.textContent = mode.activo ? "Salir del modo juego" : "Modo juego";
+  const details = $("#mode-details");
+  details.hidden = !mode.activo;
+  details.textContent = [
+    mode.cerradas?.length ? `Apps cerradas: ${mode.cerradas.join(", ")}` : "",
+    mode.pausados?.length ? "Compilaciones en pausa" : "",
+    mode.descargas_pausadas ? "Descargas en pausa" : "",
+    "Al salir se reanuda la actividad pausada.",
+  ].filter(Boolean).join(" · ");
+  modeButton.onclick = () => {
+    if (!mode.activo && !confirm("¿Activar Modo juego? Makoy puede cerrar apps de fondo y pausará las compilaciones y descargas activas.")) return;
+    action(modeButton, async () => {
+      renderMode(await api(modePath, {activar: !mode.activo, pausar: true}));
+    }, mode.activo ? "Modo juego desactivado." : "Modo juego activado.");
+  };
+}
+
+function compilationDetails(build) {
+  const elapsed = seconds => seconds < 60 ? `${seconds} s` : played(seconds);
+  const steps = build.paso ? `Paso ${build.paso} de ${build.pasos}` : "Preparando";
+  const timing = [
+    build.eta_s != null ? `Quedan ~${elapsed(build.eta_s)} en este paso`
+      : build.en_fase_s != null ? `${elapsed(build.en_fase_s)} en este paso` : "",
+    build.total_s != null ? `${elapsed(build.total_s)} en total` : "",
+  ].filter(Boolean);
+  return `<div class="row"><div class="grow"><strong>${esc(build.juego)}</strong>
+    <p class="muted">${[steps, build.fase, build.pct_paso != null ? build.pct_paso + "%" : "", build.detalle].filter(Boolean).map(esc).join(" · ")}</p>
+    ${build.pct != null ? `<progress max="100" value="${esc(build.pct)}" aria-label="Progreso de compilación"></progress>` : ""}
+    ${timing.length ? `<p class="muted">${esc(timing.join(" · "))}</p>` : ""}
+    ${build.lineas?.length ? `<details data-key="build:${esc(build.juego)}"><summary>Detalle de la compilación</summary><pre>${esc(build.lineas.join("\n"))}</pre></details>` : ""}
+    </div></div>`;
+}
+
 function renderManager(g) {
   const open = new Set([...manager.querySelectorAll("details[open]")].map(d => d.dataset.key));
   manager.innerHTML = `<p class="muted">${g.corriendo ? "Gestor en marcha" : "Gestor detenido"} ·
     ${g.pausada ? "Compilaciones en pausa" : g.compilaciones.length ? "Compilaciones activas" : "Sin compilaciones activas"}</p>
     ${g.pausada || g.compilaciones.length ? `<button id="compilation">${g.pausada ? "Reanudar compilaciones" : "Pausar compilaciones"}</button>` : ""}
-    ${g.compilaciones.map(b => `<div class="row"><div class="grow"><strong>${esc(b.juego)}</strong>
-      <p class="muted">${esc([b.fase, b.detalle].filter(Boolean).join(" · "))}</p>
-      ${b.pct != null ? `<progress max="100" value="${esc(b.pct)}" aria-label="Progreso de compilación"></progress>` : ""}
-      </div></div>`).join("")}
+    ${g.compilaciones.map(compilationDetails).join("")}
     <p class="muted">En cola: ${esc(g.pendientes.join(", ") || "Ninguno")}</p>
+    ${Object.keys(g.hechos || {}).length ? `<p class="muted">Hechos: ${esc(Object.keys(g.hechos).join(", "))}</p>` : ""}
     ${g.probar.length ? `<p class="muted">Por probar: ${esc(g.probar.join(", "))}</p>` : ""}
     ${g.malos.length ? `<p class="error">Con errores: ${esc(g.malos.join(", "))}</p>` : ""}
     ${g.avisos.map(line => `<p class="error">${esc(line)}</p>`).join("")}
@@ -137,12 +243,17 @@ async function refresh(force = false) {
   refreshing = true;
   const start = revision;
   try {
-    const [list, builds] = await Promise.allSettled([api(mac + "/juegos2"), api(mac + "/gestor")]);
+    const [list, builds, mode] = await Promise.allSettled([api(mac + "/juegos2"), api(mac + "/gestor"), api(modePath)]);
     if (start !== revision || pending) return;
-    if (force || (!library.contains(document.activeElement) && !library.querySelector("details[open]"))) {
-      libraryError = list.status === "rejected" ? list.reason : null;
-      if (!libraryError) games = list.value;
-      renderGames();
+    libraryError = list.status === "rejected" ? list.reason : null;
+    if (!libraryError) games = list.value;
+    if (force || (!library.contains(document.activeElement) && !library.querySelector("details[open]"))) renderGames();
+    if (!libraryError && (force || !recent.contains(document.activeElement))) renderActivity();
+    if (mode.status === "fulfilled") renderMode(mode.value);
+    else {
+      $("#mode-details").hidden = true;
+      modeButton.disabled = true;
+      modeButton.title = mode.reason.message;
     }
     if (force || !manager.contains(document.activeElement)) {
       if (builds.status === "fulfilled") renderManager(builds.value);
@@ -154,6 +265,12 @@ async function refresh(force = false) {
 }
 
 $("#filter").oninput = renderGames;
+$("#sort").onchange = renderGames;
+$("#favorites").onclick = event => {
+  favoritesOnly = !favoritesOnly;
+  event.currentTarget.setAttribute("aria-pressed", String(favoritesOnly));
+  renderGames();
+};
 $("#refresh").onclick = () => refresh(true);
 refresh(true);
 setInterval(refresh, 8000);

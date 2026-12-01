@@ -1209,12 +1209,14 @@ html body .fq-clear{width:auto;height:auto;padding:4px 10px;border-radius:999px;
 @media (prefers-reduced-motion:reduce){.trk-play.sonando .num::after,.sp-tr.sonando .sp-n::after{animation:none}}
 html[data-anim="0"] .trk-play.sonando .num::after{animation:none}
 .htile.sonando .alb-cover{outline:2px solid var(--accent,#1db954);outline-offset:2px}
+.home-top{display:flex;align-items:center;gap:10px;margin:-6px 0 16px;flex-wrap:wrap}.home-top .sub{flex:1;min-width:0}.home-links{display:flex;gap:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top" id="top"><div class="topin"><h1 id="ptitle">Makoy</h1><nav class="secnav" id="secnav"></nav></div>
     <div class="tabs" id="subnav"></div></header>
+  <nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy" hidden></nav>
 
   <section id="tab-inicio" hidden></section>
   <section id="tab-dl" hidden>
@@ -1289,11 +1291,6 @@ html[data-anim="0"] .trk-play.sonando .num::after{animation:none}
   <section id="tab-gastos" hidden></section>
   <section id="tab-menu" hidden></section>
   <section id="tab-progreso" hidden></section>
-  <section id="tab-clientes" hidden></section>
-  <section id="tab-presu" hidden></section>
-  <section id="tab-qr" hidden></section>
-  <section id="tab-empleo" hidden></section>
-  <section id="tab-ruta" hidden></section>
 </div>
 
 <script>
@@ -1657,6 +1654,8 @@ loadLib();
 <nav class="tabbar" id="tabbar"></nav>
 <button class="fab" id="fab" aria-label="Añadir" aria-keyshortcuts="Alt+Shift+N" title="Añadir (Alt + Mayús + N)">+</button>
 <div class="toasts" id="toasts"></div>
+<script defer src="/app_links.js"></script>
+<script src="/ui_comun.js?v=1"></script>
 <script src="/nav.js?v=20"></script>
 <script src="/mix.js?v=9"></script>
 <script src="/compose.js?v=9"></script>
@@ -1664,7 +1663,6 @@ loadLib();
 <script src="/music.js?v=10"></script>
 <script src="/content.js?v=9"></script>
 <script src="/home.js?v=10"></script>
-<script src="/biz.js?v=11"></script>
 <script src="/estudio.js?v=5"></script>
 <script src="/archivos.js?v=1"></script>
 <script src="/tools.js?v=1"></script>
@@ -1681,7 +1679,6 @@ loadLib();
 <script src="/menu.js?v=1"></script>
 <script src="/mapa.js?v=1"></script>
 <script src="/consigna.js?v=1"></script>
-<script src="/mac.js?v=11"></script>
 <script>if (/app=mac/.test(location.search)) document.body.classList.add("mac");
 boot();</script>
 </body>

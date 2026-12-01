@@ -390,25 +390,3 @@ MODULES.compartir = async el => {
   el.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => { const f = fs.find(x => x.id === b.dataset.rm);
     if (confirm(`¿Quitar el acceso a ${f.name}? Sus proyectos se quedan guardados en tu Mac.`)) { await esApi("/api/estudio/friends/" + f.id, {method: "DELETE"}); MODULES.compartir(el); } });
 };
-
-MODULES.estbandeja = async el => {
-  const [ib, ps] = await Promise.all([esApi("/api/estudio/inbox"), esApi("/api/estudio/projects?scope=mine")]);
-  el.innerHTML = `<div class="card"><h3 style="margin:0">Exportaciones de FL Studio</h3>
-    <p class="meta">En FL Studio, al exportar (Archivo › Exportar › WAV), elige la carpeta <b>Música › Makoy Estudio › Exportar aquí</b>. Lo que exportes aparece aquí y lo mandas al proyecto que quieras.</p>
-    <div class="actions"><button class="ghost" id="ibOpen">Abrir la carpeta en Finder</button><button class="ghost" id="ibRe">Actualizar</button></div>
-    ${ib.files.length ? `<div class="list" style="margin-top:12px">${ib.files.map(f => `<label class="lrow" style="cursor:pointer"><input type="checkbox" value="${esc(f.name)}" checked>
-      <span class="grow">${esc(f.name)}<br><small>${fmtSize(f.size)} · ${f.modified.replace("T", " ")}</small></span></label>`).join("")}</div>
-      <div class="form"><label class="wide">Mandar a<select id="ibTo">${ps.map(p => `<option value="${p.id}">${esc(p.title)} (${esc(p.tipo)})</option>`).join("")}</select></label></div>
-      <div class="actions"><button id="ibMove" ${ps.length ? "" : "disabled"}>Mover al proyecto</button>${ps.length ? "" : '<span class="meta">Crea antes un proyecto en «Mi espacio».</span>'}</div>`
-      : `<p class="meta" style="margin-top:12px">La bandeja está vacía.</p>`}</div>
-    <div class="card" style="margin-top:14px"><h3 style="margin:0">Acceso de tus amigos</h3>
-    <p class="meta">Los QR para tus amigos están en Inicio › Compartir. Los archivos viven en tu Mac: solo funciona mientras Makoy esté abierta.</p></div>`;
-  $("#ibOpen").onclick = () => esApi("/api/estudio/inbox/reveal", {method: "POST"});
-  $("#ibRe").onclick = () => MODULES.estbandeja(el);
-  $("#ibMove")?.addEventListener("click", async () => {
-    const names = [...el.querySelectorAll("input[type=checkbox]:checked")].map(c => c.value);
-    if (!names.length) return toast("Marca algún archivo");
-    const p = await esApi("/api/estudio/inbox/move", {method: "POST", body: {names, pid: $("#ibTo").value}});
-    toast(`${names.length} archivo${names.length > 1 ? "s" : ""} en «${p.title}»`); MODULES.estbandeja(el);
-  });
-};

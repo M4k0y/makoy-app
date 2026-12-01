@@ -12,14 +12,20 @@ import plistlib
 import re
 import signal
 import subprocess
+import tempfile
 import threading
 import time
+from datetime import date, datetime, time as hora, timedelta
+from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 import mac
+from cerebro.eventos import registrar
 
 HOME = Path.home()
 LOGS = HOME / "Library" / "Logs" / "nxnative"
@@ -115,13 +121,20 @@ def _ajustes(env):
 def _lista():
     vivos = _en_marcha()
     historial = _leer_horas()
+    hoy = date.today()
+    semana = [(hoy - timedelta(days=i)).isoformat() for i in range(hoy.weekday() + 1)]
     out = []
     for app in mac._juegos():
         tid = _tid(app)
+        registro = historial.get(tid, {})
+        log = _log_juego(tid) if tid else {}
         out.append({"nombre": app.stem, "carpeta": app.parent.name, "ruta": str(app), "id": tid,
                     "abierto": bool(tid and tid in vivos), "pid": vivos.get(tid) if tid else None,
                     "compilando": mac._compilando(app), "segundos_jugados": horas(tid, historial), "ajustes": _ajustes(_leer_env(tid)) if tid else None,
-                    **(_log_juego(tid) if tid else {})})
+                    "ultima_partida": registro.get("ultima") or log.get("log_at", 0),
+                    "segundos_semana": int(sum(registro.get("dias", {}).get(dia, 0) for dia in semana)),
+                    "portada": "/api/mac/juego/portada?" + urlencode({"ruta": str(app)}),
+                    **log})
     return out
 
 
@@ -177,6 +190,23 @@ def _leer_horas():
         return {}
 
 
+def _contar_dias(registro, inicio, fin):
+    dias = registro.setdefault("dias", {})
+    hoy = datetime.fromtimestamp(fin).date()
+    limite = hoy - timedelta(days=14)
+    for dia in list(dias):
+        if dia < limite.isoformat():
+            del dias[dia]
+    inicio = max(inicio, datetime.combine(limite, hora.min).timestamp())
+    while inicio < fin:
+        dia = datetime.fromtimestamp(inicio).date()
+        medianoche = datetime.combine(dia + timedelta(days=1), hora.min).timestamp()
+        hasta = min(fin, medianoche)
+        clave = dia.isoformat()
+        dias[clave] = dias.get(clave, 0) + hasta - inicio
+        inicio = hasta
+
+
 def _contar_horas():
     """Cada 30 s suma el tiempo de los juegos abiertos. La primera vez que ve un proceso cuenta desde que arrancó."""
     while True:
@@ -190,6 +220,7 @@ def _contar_horas():
                     if e.get("pid") != pid:
                         e["pid"], e["visto"] = pid, _inicio_proceso(pid)
                     e["segundos"] = e.get("segundos", 0) + max(0, ahora - e["visto"])
+                    _contar_dias(e, e["visto"], ahora)
                     e["visto"], e["ultima"] = ahora, int(ahora)
                 for tid, e in h.items():
                     if tid not in vivos:
@@ -209,6 +240,15 @@ def horas(tid, historial=None):
     if historial is None:
         historial = _leer_horas()
     return int(historial.get(tid, {}).get("segundos", 0))
+
+
+def horas_semana():
+    hoy = datetime.now().date()
+    lunes = (hoy - timedelta(days=hoy.weekday())).isoformat()
+    fin = hoy.isoformat()
+    segundos = sum(s for juego in _leer_horas().values()
+                   for dia, s in juego.get("dias", {}).items() if lunes <= dia <= fin)
+    return round(segundos / 3600, 2)
 
 
 # FPS en el Mac: lo dibuja MakoyFPS (mac/fps), solo la cifra arriba a la derecha, si env.txt tiene DM_SHOW_FPS=1.
@@ -250,6 +290,7 @@ def abrir_juego(app: Path, lanzador: bool = False):
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError as exc:
         raise HTTPException(503, f"No se pudo abrir {app.stem}: {exc.strerror or exc}") from exc
+    registrar("Juego", app.stem)
     return tid
 
 
@@ -315,7 +356,7 @@ def reanudar_compilaciones():
 
 def compilacion_pausada():
     pids, est = _arbol()
-    return bool(pids) and all(est.get(p, "").startswith("T") for p in pids[:1])
+    return bool(pids) and all(est.get(p, "").startswith("T") for p in pids)
 
 
 def _nombres_gestor():
@@ -378,6 +419,15 @@ class AjustesIn(BaseModel):
     ver_fps: bool | None = None
 
 
+@lru_cache(maxsize=24)
+def _portada_icns(origen, mtime):
+    with tempfile.TemporaryDirectory() as carpeta:
+        salida = Path(carpeta) / "portada.png"
+        subprocess.run(["/usr/bin/sips", "-s", "format", "png", "-Z", "512", str(origen),
+                        "--out", str(salida)], check=True, capture_output=True, timeout=8)
+        return salida.read_bytes()
+
+
 def register(app):
     threading.Thread(target=_contar_horas, daemon=True).start()
 
@@ -385,6 +435,24 @@ def register(app):
     def lista(request: Request):
         mac._admin(request)
         return _lista()
+
+    @app.get("/api/mac/juego/portada")
+    def portada(request: Request, ruta: str):
+        mac._admin(request)
+        juego = _app(ruta)
+        headers = {"Cache-Control": "private, max-age=3600", "Content-Security-Policy": "sandbox"}
+        for nombre, media in (("portada.jpg", "image/jpeg"), ("portada.png", "image/png")):
+            local = (juego.parent / nombre).resolve()
+            if local.parent == juego.parent and local.is_file():
+                return FileResponse(local, media_type=media, headers=headers)
+        icono = (juego / "Contents" / "Resources" / "AppIcon.icns").resolve()
+        if icono.is_relative_to(juego) and icono.is_file():
+            try:
+                return Response(_portada_icns(icono, icono.stat().st_mtime_ns), media_type="image/png", headers=headers)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return FileResponse(Path(__file__).with_name("static") / "iconos" / "arena-512.png",
+                            media_type="image/png", headers=headers)
 
     @app.post("/api/mac/juego/abrir")
     def abrir(body: JuegoIn, request: Request):

@@ -19,6 +19,8 @@ from fastapi import File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from cerebro.eventos import registrar
+
 DATA = Path.home() / "Documents" / "Makoy"
 CONTENT = DATA / "Contenido"
 for d in (DATA, CONTENT):
@@ -105,8 +107,11 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
         with _lock:
             items = db_read(c)
             item = {**item, "id": item.get("id") or uuid.uuid4().hex[:10], "creado": datetime.now().isoformat(timespec="seconds")}
+            nuevo = not any(i.get("id") == item["id"] for i in items)
             items = [i for i in items if i.get("id") != item["id"]] + [item]
             db_write(c, items)
+        if c == "presupuestos" and nuevo:
+            registrar("Presupuesto", str(item.get("numero") or item["id"]))
         return item
 
     @app.put("/api/db/{c}/{iid}")
@@ -466,26 +471,6 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
         return Response(buf.getvalue(), media_type="image/svg+xml")
 
     # ------------------------------------------------------------ MIDI del compositor con dueño
-    # Se registra antes que la ruta de app.py, así que esta gana: guarda igual y apunta quién lo guardó.
-    from fastapi import Request as _Req
-
-    def _who():
-        import app as _a
-        return _a.cur()
-
-    @app.post("/api/compose/save")
-    async def compose_save_owned(req: _Req):
-        import app as _a
-        r = _a.save_compose(_a.ComposeIn(**(await req.json())))
-        info = LIBRARY / r["folder"] / "info.json"
-        try:
-            d = json.loads(info.read_text())
-            d["owner"] = _who()["id"]
-            info.write_text(json.dumps(d, ensure_ascii=False, indent=2))
-        except Exception:
-            pass
-        return r
-
     @app.get("/api/compose/midis")
     def compose_midis():
         import app as _a

@@ -3,36 +3,56 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#11171b">
-  <title>Archivos</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BÓVEDA">
+  <title>BÓVEDA · Makoy Corp</title>
+  <link rel="manifest" href="/app/archivos/manifest.json" crossorigin="use-credentials">
+  <link rel="icon" href="/static/iconos/boveda-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/boveda-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <script type="module" src="/app/assets/archivos_app.js"></script>
+  <script defer src="/app_links.js"></script>
 </head>
 <body class="files">
   <main>
-    <header>
-      <h1>Archivos</h1>
-      <p id="disk" class="muted">Consultando el disco EXT…</p>
+    <header class="masthead">
+      <img class="brand-icon" src="/static/iconos/boveda-180.png" width="72" height="72" alt="">
+      <div><p class="brand">Makoy Corp</p><h1>BÓVEDA</h1></div>
+      <button id="refresh" type="button">Actualizar</button>
     </header>
+    <nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy"></nav>
+    <section id="disk" class="disk-grid" aria-label="Espacio de los discos"><p class="muted">Consultando discos…</p></section>
     <nav aria-label="Secciones de archivos" id="navigation">
-      <button data-view="ext" aria-pressed="true">EXT</button>
+      <button data-view="resumen" aria-pressed="true">Resumen</button>
+      <button data-view="ext" aria-pressed="false">EXT</button>
       <button data-view="bandeja" aria-pressed="false">Bandeja</button>
-      <button data-view="mac" aria-pressed="false">Archivos del Mac</button>
-      <button data-view="org" aria-pressed="false">Organizar</button>
+      <button data-view="mac" aria-pressed="false">Archivos de Estudio</button>
+      <button data-view="org" aria-pressed="false">Análisis</button>
       <button data-view="descargas" aria-pressed="false">Descargas</button>
+      <button data-view="sistema" aria-pressed="false">Apps y espacio</button>
+      <button data-view="terminal" aria-pressed="false">Terminal</button>
     </nav>
     <div class="bar">
       <p id="notice" role="status" class="grow"></p>
-      <button id="refresh" type="button">Actualizar</button>
     </div>
-    <section id="browser" class="panel section" aria-label="Explorador">
+    <section id="maintenance" aria-label="Mantenimiento del Mac" hidden></section>
+    <section id="browser" class="panel section" aria-label="Explorador" hidden>
       <form class="bar" id="search">
         <input class="grow" name="query" type="search" minlength="2" required aria-label="Buscar en la carpeta actual" placeholder="Buscar en esta carpeta">
         <button>Buscar</button>
+        <select id="sort" aria-label="Ordenar archivos">
+          <option value="name">Nombre</option><option value="size">Mayor tamaño</option><option value="date">Fecha más reciente</option>
+        </select>
       </form>
       <div id="crumb" class="crumb" aria-label="Ruta actual"></div>
       <div id="file-actions"></div>
       <div id="listing"><p class="muted">Cargando archivos…</p></div>
+      <details class="shortcuts">
+        <summary>Atajos de teclado</summary>
+        <p><kbd>/</kbd> Buscar · <kbd>Alt</kbd> + <kbd>↑</kbd> Subir de carpeta · <kbd>R</kbd> Actualizar · <kbd>Espacio</kbd> Vista previa con su botón enfocado · <kbd>Esc</kbd> Cerrar vista previa</p>
+      </details>
     </section>
     <section id="tray" class="panel section" aria-label="Bandeja" hidden>
       <h2>Bandeja</h2>
@@ -40,11 +60,16 @@
         <input class="grow" name="path" required aria-label="Ruta del archivo en el Mac" placeholder="~/Downloads/archivo">
         <button>Mover a Bandeja</button>
       </form>
+      <div class="bar" id="tray-actions">
+        <button id="tray-finder" type="button">Abrir en Finder</button>
+        <label class="button" id="tray-drop">Subir o soltar archivos <input type="file" id="tray-upload" multiple></label>
+        <progress id="tray-progress" max="100" aria-label="Subida a Bandeja" hidden></progress>
+      </div>
       <div id="tray-list"></div>
     </section>
     <section id="organizer" class="panel section" aria-label="Organizador" hidden>
       <div class="bar">
-        <h2 class="grow">Organizador</h2>
+        <h2 class="grow">Análisis de disco</h2>
         <label>Disco <select id="target"><option value="mac">Mac</option><option value="ext">EXT</option></select></label>
       </div>
       <div id="org-results"></div>

@@ -80,7 +80,7 @@ DATA = Path.home() / "Documents" / "Makoy"
 GROUP = DATA / "lylium.json"
 FEED = DATA / "lylium_muro.json"
 IDEAS = DATA / "lylium_propuestas.json"
-_lock = threading.Lock()
+from bloqueo import LOCK as _lock  # común: todos escriben estudio_amigos.json
 GROUP_PERMS = ["estudio", "musica"]
 
 

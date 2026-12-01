@@ -1,0 +1,169 @@
+(() => {
+  const porId = (id) => document.getElementById(id);
+  const aviso = porId("aviso");
+  const formulario = porId("enviar");
+  const boton = formulario.querySelector("button");
+  const respuesta = porId("respuesta");
+  const estados = { "en marcha": "En marcha", hecha: "Hecha", error: "Error" };
+  let estadoVisible = "";
+
+  function elemento(etiqueta, texto = "", clase = "") {
+    const nodo = document.createElement(etiqueta);
+    if (texto) nodo.textContent = texto;
+    if (clase) nodo.className = clase;
+    return nodo;
+  }
+
+  function tiempo(segundos) {
+    const h = Math.floor(segundos / 3600);
+    const m = Math.floor((segundos % 3600) / 60);
+    const s = segundos % 60;
+    if (h) return `${h} h ${m} min`;
+    return m ? `${m} min ${s} s` : `${s} s`;
+  }
+
+  function restante(segundos) {
+    return segundos ? `≈ ${tiempo(segundos)} restantes` : "En marcha · sin tiempo restante estimado";
+  }
+
+  function resumen(total, segundos) {
+    if (!total) return "0 en marcha";
+    return `${total} en marcha · ${segundos ? `≈ ${tiempo(segundos)}` : "sin ETA"}`;
+  }
+
+  function tarea(t) {
+    const item = elemento("div", "", "task");
+    const fila = elemento("div", "", "row");
+    const barra = elemento("progress");
+    barra.max = 100;
+    barra.value = t.progreso;
+    barra.setAttribute("aria-label", `Progreso estimado de ${t.titulo}`);
+    fila.append(elemento("strong", t.titulo), elemento("span", `${t.progreso}%`, "numbers"));
+    const origen = t.origen ? `${t.origen} · ` : "";
+    item.append(fila, barra, elemento("small", `${origen}${tiempo(t.transcurrido)} transcurridos · ${restante(t.restante)}`, "numbers"));
+    return item;
+  }
+
+  function motor(grupo) {
+    const seccion = elemento("section", "", "card stack");
+    const cabecera = elemento("div", "", "row");
+    cabecera.append(elemento("h2", grupo.nombre), elemento("small", resumen(grupo.total, grupo.restante), "numbers"));
+    seccion.append(cabecera, ...grupo.tareas.map(tarea));
+    return seccion;
+  }
+
+  function mostrarOrden(orden, existente) {
+    const item = existente || elemento("article", "", "task");
+    if (!existente) {
+      item.dataset.id = orden.id;
+      const fila = elemento("div", "", "row");
+      fila.append(elemento("strong", orden.carpeta === "makoy" ? "Makoy" : "Cerebro"), elemento("small"));
+      const salida = elemento("pre");
+      salida.tabIndex = 0;
+      salida.setAttribute("aria-label", "Últimas líneas de salida");
+      item.append(fila, elemento("p", orden.texto, "order-title"), salida);
+    }
+    item.querySelector("small").textContent = estados[orden.estado] || orden.estado;
+    const salida = item.querySelector("pre");
+    if (salida.textContent !== orden.salida) salida.textContent = orden.salida;
+    salida.hidden = !orden.salida;
+    return item;
+  }
+
+  function renderizar(datos) {
+    const total = porId("total");
+    total.hidden = datos.motores.filter((grupo) => grupo.total > 0).length < 2;
+    porId("total-valor").textContent = resumen(datos.total, datos.restante);
+    const motores = porId("motores");
+    const estado = JSON.stringify(datos.motores);
+    if (estado !== estadoVisible) {
+      motores.replaceChildren(...datos.motores.map(motor));
+      estadoVisible = estado;
+    }
+
+    const lista = porId("ordenes");
+    const previas = new Map(Array.from(lista.children, (item) => [item.dataset.id, item]));
+    if (!datos.ordenes.length) {
+      if (lista.textContent !== "Todavía no hay órdenes.") {
+        lista.replaceChildren(elemento("p", "Todavía no hay órdenes.", "muted"));
+      }
+      return;
+    }
+    const ids = new Set(datos.ordenes.map((orden) => orden.id));
+    for (const [id, item] of previas) {
+      if (!ids.has(id)) item.remove();
+    }
+    datos.ordenes.forEach((orden, i) => {
+      const item = mostrarOrden(orden, previas.get(orden.id));
+      if (lista.children[i] !== item) lista.insertBefore(item, lista.children[i] || null);
+    });
+  }
+
+  async function consultar(url, opciones = {}) {
+    const respuesta = await fetch(url, { cache: "no-store", ...opciones });
+    if (respuesta.status === 401 || respuesta.status === 403 || respuesta.redirected) {
+      throw new Error("Abre Makoy e inicia sesión como administrador.");
+    }
+    if (!respuesta.ok) {
+      const error = await respuesta.json().catch(() => ({}));
+      throw new Error(typeof error.detail === "string" ? error.detail : "Makoy no pudo completar la solicitud.");
+    }
+    return respuesta.json();
+  }
+
+  function mostrarAviso(mensaje) {
+    if (aviso.textContent !== mensaje) aviso.textContent = mensaje;
+  }
+
+  let lectura;
+  async function actualizar() {
+    if (lectura) return lectura;
+    lectura = (async () => {
+      try {
+        const datos = await consultar("/api/actividad");
+        renderizar(datos);
+        mostrarAviso(datos.deteccion_disponible ? "" : "El Mac no pudo consultar los procesos.");
+      } catch (error) {
+        mostrarAviso(error.message || "No se pudo actualizar la actividad.");
+      }
+    })();
+    try {
+      await lectura;
+    } finally {
+      lectura = null;
+    }
+  }
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (boton.disabled) return;
+    const texto = formulario.elements.texto.value;
+    boton.disabled = true;
+    respuesta.textContent = "Enviando…";
+    try {
+      await consultar("/api/actividad/orden", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texto, carpeta: formulario.elements.carpeta.value }),
+      });
+      if (formulario.elements.texto.value === texto) formulario.elements.texto.value = "";
+      respuesta.textContent = "Orden enviada.";
+      if (lectura) await lectura;
+      await actualizar();
+    } catch (error) {
+      respuesta.textContent = error.message || "No se pudo enviar la orden.";
+    } finally {
+      boton.disabled = false;
+    }
+  });
+
+  async function refrescar() {
+    if (!document.hidden) await actualizar();
+    setTimeout(refrescar, 3000);
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) actualizar();
+  });
+  refrescar();
+})();

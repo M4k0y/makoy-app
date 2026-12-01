@@ -94,29 +94,6 @@ async function extrasOwner(el, p) {
   } catch {}
 }
 
-/* ---------- Lylium › Retos ---------- */
-MODULES.retos = async el => {
-  const [rs, mine] = await Promise.all([esApi("/api/retos"), esApi("/api/estudio/projects?scope=mine").catch(() => [])]), hoy = new Date().toISOString().slice(0, 10);
-  const opts = mine.flatMap(p => p.files.filter(f => f.audio).map(f => `<option value="${p.id}|${esc(f.name)}">${esc(p.title)} · ${esc(f.name.replace(/\.[^.]+$/, ""))}</option>`)).join("");
-  const card = r => { const abierto = r.fin >= hoy, best = Math.max(0, ...r.entries.map(e => e.votes.length));
-    return `<div class="card" data-r="${r.id}"><div class="row" style="justify-content:space-between;gap:10px"><b style="font-size:17px">${esc(r.title)}</b><span class="badge${abierto ? " on" : ""}">${abierto ? "Hasta el " + r.fin.slice(8) + "/" + r.fin.slice(5, 7) : "Cerrado"}</span></div>
-      ${r.desc ? `<p style="margin:6px 0 10px;white-space:pre-wrap">${esc(r.desc)}</p>` : ""}
-      ${r.entries.map(e => `<div class="lrow"><button class="ghost" data-pl="${e.pid}|${esc(e.name)}" style="min-height:32px;padding:4px 10px">▶︎</button>
-        <span class="grow">${esc(e.name_user)}<br><small>${esc(e.name.replace(/\.[^.]+$/, ""))}${!abierto && best && e.votes.length === best ? " · Ganador" : ""}</small></span>
-        <button class="vote${e.votes.includes(ME.id) ? " on" : ""}" data-v="${e.user}" ${e.user === ME.id ? "disabled" : ""}>${e.votes.length} votos</button></div>`).join("") || '<p class="meta">Nadie se ha presentado aún.</p>'}
-      ${abierto && opts ? `<div class="cm-in" style="margin-top:10px"><select data-e style="flex:1">${opts}</select><button data-go>Presentar</button></div>` : ""}</div>`; };
-  el.innerHTML = `<div class="card"><h3 style="margin:0 0 10px">Nuevo reto</h3><div class="cm-in" style="flex-wrap:wrap"><input id="rtT" placeholder="Ej.: beat con este sample en 140 BPM" style="flex:2 1 200px"><input id="rtF" type="date" min="${hoy}" style="flex:1 1 140px"></div>
-    <textarea id="rtD" rows="2" placeholder="Reglas, enlace al sample…" style="width:100%;margin-top:8px"></textarea><div class="actions"><button id="rtGo">Crear reto</button>${iaBtn("rtIa", "Idea con IA")}</div></div>${rs.map(card).join("")}`;
-  $("#rtIa").onclick = () => iaSheet("Idea de reto", "Propón un reto semanal para un colectivo de productores de trap/plugg: título corto en la primera línea y debajo 3 reglas concretas (BPM, sample o limitación creativa).",
-    {useLabel: "Usar este reto", onUse: t => { const [a, ...r] = t.replace(/\*\*/g, "").split("\n").filter(Boolean); $("#rtT").value = a.replace(/^#+\s*|^t[ií]tulo:\s*/i, "").slice(0, 80); $("#rtD").value = r.join("\n").slice(0, 600); }});
-  $("#rtGo").onclick = async () => { try { await esApi("/api/retos", {method: "POST", body: {title: $("#rtT").value, fin: $("#rtF").value, desc: $("#rtD").value}}); MODULES.retos(el); } catch (e) { toast(e.message); } };
-  el.querySelectorAll("[data-r]").forEach(c => { const id = c.dataset.r, act = b => esApi("/api/retos/" + id, {method: "POST", body: b}).then(() => MODULES.retos(el)).catch(e => toast(e.message));
-    c.querySelector("[data-go]")?.addEventListener("click", () => { const [pid, name] = c.querySelector("[data-e]").value.split("|"); act({action: "entry", pid, name}); });
-    c.querySelectorAll("[data-v]").forEach(b => b.onclick = () => act({action: "vote", user: b.dataset.v}));
-    c.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { const [pid, name] = b.dataset.pl.split("|"); Player2.play([{pid, name, title: name.replace(/\.[^.]+$/, ""), sub: "Reto"}], 0); });
-  });
-};
-
 /* ---------- Casa › Turnos ---------- */
 MODULES.turnos = async el => {
   const d = await esApi("/api/casa/turnos");

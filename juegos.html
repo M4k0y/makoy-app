@@ -3,26 +3,49 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#131316">
-  <title>Juegos</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ARENA">
+  <title>ARENA · Makoy Corp</title>
+  <link rel="manifest" href="/app/juegos/manifest.json" crossorigin="use-credentials">
+  <link rel="icon" href="/static/iconos/arena-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/arena-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <script type="module" src="/app/assets/juegos_app.js"></script>
+  <script defer src="/app_links.js"></script>
 </head>
 <body>
   <main>
-    <header>
-      <h1>Juegos</h1>
-      <p class="muted" id="overview">Biblioteca del Mac</p>
+    <header class="masthead">
+      <img class="brand-icon" src="/static/iconos/arena-180.png" width="72" height="72" alt="">
+      <div><p class="brand">Makoy Corp</p><h1>ARENA</h1></div>
+      <button id="game-mode" type="button" aria-pressed="false" disabled>Modo juego</button>
     </header>
-    <div class="bar">
-      <input class="grow" id="filter" type="search" aria-label="Filtrar juegos" placeholder="Filtrar juegos">
-      <button id="refresh" type="button">Actualizar</button>
-    </div>
+    <nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy"></nav>
+    <p id="mode-details" class="muted" hidden></p>
     <p id="notice" role="status"></p>
     <div class="stack">
+      <section id="continue" class="continue" aria-labelledby="continue-title" hidden>
+        <h2 id="continue-title">Continuar jugando</h2>
+        <div id="recent" class="recent-grid"></div>
+      </section>
       <section aria-labelledby="library-title">
         <h2 id="library-title">Biblioteca</h2>
+        <p class="muted" id="overview" role="status">Cargando biblioteca…</p>
+        <div class="bar toolbar">
+          <input class="grow" id="filter" type="search" aria-label="Filtrar juegos" placeholder="Buscar juego">
+          <select id="sort" aria-label="Ordenar juegos">
+            <option value="name">Nombre</option><option value="recent">Más recientes</option><option value="hours">Más horas</option>
+          </select>
+          <button id="favorites" type="button" aria-pressed="false">Favoritos</button>
+          <button id="refresh" type="button">Actualizar</button>
+        </div>
         <div id="library" class="game-grid"><p class="muted">Cargando juegos…</p></div>
+      </section>
+      <section class="panel" aria-labelledby="week-title">
+        <h2 id="week-title">Esta semana</h2>
+        <div id="week" class="week-stats"><p class="muted">Cargando estadísticas…</p></div>
       </section>
       <section class="panel" aria-labelledby="build-title">
         <h2 id="build-title">Compilaciones y gestor</h2>

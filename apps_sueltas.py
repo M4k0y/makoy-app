@@ -1,8 +1,10 @@
 """Páginas independientes servidas bajo el control de acceso de Makoy."""
+import secrets
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from fastapi import HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from mac import _admin
 
@@ -12,11 +14,80 @@ ASSETS = {
     "apps_sueltas.css": "text/css",
     "apps_sueltas.js": "text/javascript",
     "juegos_app.js": "text/javascript",
+    "boveda_sistema.js": "text/javascript",
     "archivos_app.js": "text/javascript",
 }
+BRANDS = {"juegos": ("ARENA", "arena"), "archivos": ("BÓVEDA", "boveda")}
+ICONS = {f"{icon}-{size}.png" for _, icon in BRANDS.values() for size in (180, 512)}
+
+
+async def admin_access(request: Request, key: str, secure: bool):
+    """Permite autenticarse dentro de la web app instalada, con su propia sesión."""
+    path = request.url.path
+    name, _ = BRANDS[path.rsplit("/", 1)[-1]]
+    invalid = ""
+    if request.method == "POST":
+        if request.headers.get("sec-fetch-site") == "cross-site":
+            return HTMLResponse("Origen no permitido", status_code=403)
+        body = bytearray()
+        async for part in request.stream():
+            if len(body) + len(part) > 2048:
+                return HTMLResponse("Petición demasiado grande", status_code=413)
+            body.extend(part)
+        try:
+            supplied = parse_qs(body.decode("ascii"), max_num_fields=1).get("clave", [""])[0]
+        except ValueError:
+            supplied = ""
+        if supplied and supplied.isascii() and secrets.compare_digest(supplied, key):
+            response = RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
+            response.set_cookie("makoy_key", key, max_age=3600 * 24 * 365, httponly=True,
+                                samesite="lax", secure=secure)
+            return response
+        invalid = '<p role="alert">La clave de administrador no coincide.</p>'
+    return HTMLResponse(f"""<!doctype html><html lang="es"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+      <meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes">
+      <title>{name} · Makoy Corp</title>
+      <style>
+        html{{color-scheme:dark;background:#000;color:#fff;font:16px system-ui}}
+        main{{max-width:28rem;margin:auto;padding:max(32px,env(safe-area-inset-top)) 16px}}
+        form{{display:grid;gap:12px}} input,button{{min-height:44px;font:inherit}}
+      </style><main><p>Makoy Corp</p><h1>{name}</h1>
+      <p>Entra con tu clave de administrador de Makoy.</p>{invalid}
+      <form method="post">
+        <label for="clave">Clave de acceso</label>
+        <input id="clave" name="clave" type="password" maxlength="256" autocomplete="current-password" required>
+        <button>Entrar</button>
+      </form></main></html>""", status_code=401, headers={
+        "Cache-Control": "no-store", "Content-Security-Policy": "form-action 'self'; frame-ancestors 'none'",
+    })
 
 
 def register(app):
+    @app.get("/app/{section}/manifest.json", include_in_schema=False)
+    def manifest(section: str, request: Request):
+        _admin(request)
+        if section not in BRANDS:
+            raise HTTPException(404)
+        name, icon = BRANDS[section]
+        start = f"/app/{section}"
+        return JSONResponse({
+            "id": start, "name": name, "short_name": name, "lang": "es",
+            "start_url": start, "scope": start, "display": "standalone",
+            "background_color": "#000000", "theme_color": "#000000",
+            "icons": [
+                {"src": f"/static/iconos/{icon}-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+                for size in (180, 512)
+            ],
+        }, media_type="application/manifest+json", headers=HEADERS)
+
+    @app.get("/static/iconos/{name}", include_in_schema=False)
+    def icon(name: str, request: Request):
+        _admin(request)
+        if name not in ICONS:
+            raise HTTPException(404)
+        return FileResponse(ROOT / "static" / "iconos" / name, media_type="image/png", headers=HEADERS)
+
     @app.get("/app/juegos", include_in_schema=False)
     def juegos(request: Request):
         _admin(request)

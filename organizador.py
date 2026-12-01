@@ -11,6 +11,7 @@ Seguridad (nada se mueve sin que lo veas y lo confirmes):
 """
 import json
 import os
+import stat
 import subprocess
 import threading
 import time
@@ -153,7 +154,7 @@ def _analizar(aid, donde):
                         st = os.lstat(os.path.join(d, f))
                     except OSError:
                         continue
-                    if not os.path.isfile(os.path.join(d, f)):
+                    if not stat.S_ISREG(st.st_mode):
                         continue
                     k = cat_de(f)
                     tot[k][0] += 1; tot[k][1] += st.st_size
@@ -161,7 +162,7 @@ def _analizar(aid, donde):
                     e["archivos"] += 1; e["bytes"] += st.st_size
                     if st.st_size > 500 * 1024 ** 2:
                         grandes.append({"ruta": os.path.join(d, f), "size": st.st_size, "cat": k})
-                        por_clave[(f.lower(), st.st_size)].append(os.path.join(d, f))
+                    por_clave[(f.lower(), st.st_size)].append(os.path.join(d, f))
                 n = sum(v[0] for v in sueltos.values())
                 tipos = [k for k, v in sueltos.items() if v[0] >= 2]
                 # «desorden»: 3+ tipos con al menos 2 archivos cada uno, o 2 tipos con 5+ cada uno

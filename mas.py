@@ -669,11 +669,13 @@ def register_admin_artista(app):
         if req.state.user["role"] != "admin":
             raise HTTPException(403)
         import app as A
-        fs = A.friends()
-        for f in fs:
-            if f["id"] == fid:
-                f["es_artista"] = "1" if body.get("si") else ""; f.pop("solicita_artista", None)
-        A.FRIENDS.write_text(json.dumps(fs, ensure_ascii=False, indent=1))
+        from bloqueo import LOCK
+        with LOCK:
+            fs = A.friends()
+            for f in fs:
+                if f["id"] == fid:
+                    f["es_artista"] = "1" if body.get("si") else ""; f.pop("solicita_artista", None)
+            A.FRIENDS.write_text(json.dumps(fs, ensure_ascii=False, indent=1))
         return {"ok": True}
 
 

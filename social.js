@@ -89,7 +89,7 @@ async function creditsModal(p, names, done) {
     catch (err) { toast(err.message); }
   };
 }
-MODULES.perfil = async el => {
+async function editProfile(el) {
   await loadPeople();
   const p = SOC.people[ME.id] || {id: ME.id, name: ME.name};
   const colors = ["#bf5af2", "#ff375f", "#ff9f0a", "#30d158", "#0a84ff", "#64d2ff", "#ff6ad5", "#8e8e93"];
@@ -126,7 +126,8 @@ MODULES.perfil = async el => {
     catch (err) { toast("No se ha subido la foto: " + err.message, 5000); } };
   $("#pfNoFoto")?.addEventListener("click", async () => { await esApi("/api/perfil/foto", {method: "DELETE"}); SOC.v = Date.now(); MODULES.perfil(el); });
   $("#pfPin")?.addEventListener("click", () => askPin(false));
-};
+}
+
 MODULES.miembros = async el => {
   await loadPeople();
   const ps = Object.values(SOC.people).sort((a, b) => (b.es_artista === "1") - (a.es_artista === "1"));

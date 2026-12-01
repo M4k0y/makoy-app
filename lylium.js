@@ -111,12 +111,6 @@ MODULES.muro = async el => {
   feed.forEach(p => { if (p.user !== ME.id && !p.auto) { const a = el.querySelector(`.post[data-id="${p.id}"]`); a && vio.observe(a); } });
 };
 
-MODULES.miembros = async el => {
-  const ms = await esApi("/api/lylium/members");
-  el.innerHTML = `<p class="meta" style="margin:0 0 14px">${ms.length} personas en Lylium Records.</p>
-    <div class="members">${ms.map(m => `<div class="card member">${avatar(m.name, 64)}<b>${esc(m.name)}</b><small>${m.admin ? "Anfitrión · Makoy vive en su Mac" : m.since ? "desde " + fmtDate(m.since) : ""}</small></div>`).join("")}</div>`;
-};
-
 /* tarjeta del grupo en Inicio › Compartir (solo Álvaro) */
 async function lyliumCard(box) {
   const [g, lan] = await Promise.all([esApi("/api/lylium/group"), fetch("/api/lan").then(r => r.json())]);

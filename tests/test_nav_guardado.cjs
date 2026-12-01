@@ -4,8 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../nav.js'), 'utf8');
-const requestSource = source.slice(source.indexOf('async function dbRequest('), source.indexOf('const DEFAULT_SETTINGS'));
-const formSource = source.slice(source.indexOf('function formModal('), source.indexOf('/* Vista CRUD'));
+const common = fs.readFileSync(path.join(__dirname, '../ui_comun.js'), 'utf8');
+const requestSource = common.slice(common.indexOf('async function dbRequest('), common.indexOf('const DEFAULT_SETTINGS'));
+const formSource = common.slice(common.indexOf('function formModal('));
 function form(onSave, onDelete) {
   const error = {hidden: true}, save = {textContent: 'Guardar'}, del = {textContent: 'Borrar'}, cancel = {};
   const draft = {nombre: 'Texto sin perder'};

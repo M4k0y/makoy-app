@@ -27,7 +27,7 @@ for d in (PERFILES, ENCARGOS):
 DM = DATA / "mensajes.json"
 ADMIN_FAM = DATA / "perfil_admin_familia.json"
 ADMIN_PROFILE = DATA / "perfil_admin.json"
-_lock = threading.Lock()
+from bloqueo import LOCK as _lock  # común: todos escriben estudio_amigos.json
 ROLES = ["Productor", "Cantante", "Rapero", "Beatmaker", "Ingeniero de mezcla", "Compositor", "Instrumentista", "Videos y visuales", "Fan del grupo"]
 ESTADOS = ["Recibido", "Aceptado", "En curso", "Entregado", "Rechazado"]
 TIPOS = ["Beat", "Producción completa", "Mezcla", "Máster", "Mezcla + máster", "Arreglo", "Remix", "Otro"]
@@ -106,6 +106,9 @@ def register(app, FRIENDS, friends, safe_name):
         u = me(req)
         import re
         clean = {k: str(body[k])[:300] for k in PROFILE_KEYS if k in body}
+        if u.get("role") != "admin":  # artista e insignia solo los concede Álvaro (/api/admin/artista)
+            clean.pop("es_artista", None)
+            clean.pop("insignia", None)
         if clean.get("color") and not re.fullmatch(r"#[0-9a-fA-F]{3,8}", clean["color"]):
             clean["color"] = ""
         if clean.get("emoji") and (len(clean["emoji"]) > 8 or re.search(r"[<>\"'&`\\\\]", clean["emoji"])):

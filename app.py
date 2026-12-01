@@ -22,6 +22,8 @@ import yt_dlp
 
 from analysis import SHARPS, analyze, camelot, compatible_keys, detect_chords, key_name
 from mixcheck import advise, measure
+from bloqueo import escribir_atomico
+from cerebro.eventos import registrar
 import mido
 from composer import EMOTIONS, GENRES, PART_LABEL, compose
 
@@ -68,6 +70,13 @@ class _AtomicPath(type(Path())):
         n = tmp.write_text(data, *a, **k)
         tmp.replace(self)
         return n
+
+
+_info_lock = threading.Lock()
+
+
+def _guardar_info(p, info):
+    escribir_atomico(p, json.dumps(info, ensure_ascii=False, indent=2))
 
 
 FRIENDS = _AtomicPath(Path.home() / "Documents" / "Makoy" / "estudio_amigos.json")
@@ -254,6 +263,8 @@ async def _guard_request(request: Request, call_next):
         return HTMLResponse("Solo desde el Mac", 403)
     if secrets.compare_digest(request.cookies.get("makoy_key", ""), key):
         return await call_next(request)
+    if path in ("/app/juegos", "/app/archivos") and request.method in ("GET", "POST"):
+        return await apps_sueltas.admin_access(request, key, _https(request))
     if path == "/":
         return RedirectResponse("/entrar")
     return HTMLResponse("""<meta name="viewport" content="width=device-width"><body style="font:17px -apple-system;padding:40px;max-width:420px">
@@ -481,7 +492,10 @@ def process(job):
     job["elapsed"] = round(time.time() - t0, 1)
     if job.get("folder"):
         info = {k: job.get(k) for k in ("id", "owner", "url", "mode", "status", "folder", "meta", "analysis", "files", "created", "elapsed", "error")}
-        (LIBRARY / job["folder"] / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2))
+        with _info_lock:
+            _guardar_info(LIBRARY / job["folder"] / "info.json", info)
+        if job["status"] == "done":
+            registrar("Descarga", job["folder"])
 
 
 def worker():
@@ -566,19 +580,20 @@ def chords(folder: str):
     p = (LIBRARY / folder / "info.json").resolve()
     if not p.is_relative_to(LIBRARY.resolve()) or not p.exists():
         raise HTTPException(404, "No existe")
-    d = json.loads(p.read_text())
-    a = d.get("analysis") or {}
-    if a.get("chords"):
-        return a["chords"]
-    stems = d.get("files", {}).get("stems") or {}
-    # sin batería ni voz se detectan mejor los acordes
-    srcs = [stems[k] for k in ("bass", "other", "piano", "guitar") if k in stems] or [d["files"]["mix"]]
-    res = detect_chords([str(LIBRARY / x) for x in srcs], a["bpm"], a.get("first_beat_ms", 0))
-    res["source"] = "stems" if stems else "mezcla"
-    a["chords"] = res
-    d["analysis"] = a
-    p.write_text(json.dumps(d, ensure_ascii=False, indent=2))
-    return res
+    with _info_lock:
+        d = json.loads(p.read_text())
+        a = d.get("analysis") or {}
+        if a.get("chords"):
+            return a["chords"]
+        stems = d.get("files", {}).get("stems") or {}
+        # sin batería ni voz se detectan mejor los acordes
+        srcs = [stems[k] for k in ("bass", "other", "piano", "guitar") if k in stems] or [d["files"]["mix"]]
+        res = detect_chords([str(LIBRARY / x) for x in srcs], a["bpm"], a.get("first_beat_ms", 0))
+        res["source"] = "stems" if stems else "mezcla"
+        a["chords"] = res
+        d["analysis"] = a
+        _guardar_info(p, d)
+        return res
 
 
 class FixIn(BaseModel):
@@ -596,17 +611,18 @@ def fix_item(folder: str, body: FixIn):
         raise HTTPException(404, "No existe")
     if not 0 <= body.root <= 11 or not 40 <= body.bpm <= 250:
         raise HTTPException(400, "Valores no válidos")
-    d = json.loads(p.read_text())
-    a = d["analysis"]
-    scale = "minor" if body.minor else "major"
-    cam = camelot(body.root, scale)
-    if abs(a.get("bpm", 0) - body.bpm) > 0.05:
-        a.pop("chords", None)  # la rejilla de compases cambia: hay que volver a detectar
-    a.update(key=key_name(body.root, scale), key_short=SHARPS[body.root] + ("m" if body.minor else ""), camelot=cam,
-             compatible_keys=compatible_keys(cam), bpm=round(body.bpm, 1),
-             bpm_alternatives=[round(body.bpm / 2, 1), round(body.bpm * 2, 1)], manual=True)
-    p.write_text(json.dumps(d, ensure_ascii=False, indent=2))
-    return a
+    with _info_lock:
+        d = json.loads(p.read_text())
+        a = d["analysis"]
+        scale = "minor" if body.minor else "major"
+        cam = camelot(body.root, scale)
+        if abs(a.get("bpm", 0) - body.bpm) > 0.05:
+            a.pop("chords", None)  # la rejilla de compases cambia: hay que volver a detectar
+        a.update(key=key_name(body.root, scale), key_short=SHARPS[body.root] + ("m" if body.minor else ""), camelot=cam,
+                 compatible_keys=compatible_keys(cam), bpm=round(body.bpm, 1),
+                 bpm_alternatives=[round(body.bpm / 2, 1), round(body.bpm * 2, 1)], manual=True)
+        _guardar_info(p, d)
+        return a
 
 
 @app.post("/api/reveal/{folder:path}")
@@ -791,6 +807,8 @@ import apps_sueltas
 apps_sueltas.register(app)
 import demos
 demos.register(app)
+import actividad
+actividad.register(app)
 import cuentas  # noqa: E402  cuentas con PIN para entrar desde cualquier dispositivo
 cuentas.register(app, FRIENDS, friends)
 import social  # noqa: E402  perfiles, mensajes privados y encargos
@@ -925,7 +943,8 @@ def save_compose(body: ComposeIn):
     full = f"Completo - {r['key']} {r['bpm']}bpm.mid"
     write_midi(folder / full, [(PART_LABEL[p], v, p == "drums") for p, v in r["parts"].items() if v], r["bpm"], r["sections"])
     files["full"] = rel(folder / full)
-    (folder / "info.json").write_text(json.dumps({k: v for k, v in r.items() if k != "parts"}, ensure_ascii=False, indent=2))
+    with _info_lock:
+        _guardar_info(folder / "info.json", {k: v for k, v in r.items() if k != "parts"} | {"owner": cur()["id"]})
     return {"folder": rel(folder), "files": files}
 
 
@@ -1008,7 +1027,9 @@ def to_midi(body: ToMidiIn):
 
 @app.get("/{name}.js")
 def static_js(name: str, request: Request):
-    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "mac"):
+    if name == "biz" and request.state.user["role"] != "admin":
+        raise HTTPException(403)
+    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links"):
         raise HTTPException(404)
     # con ?v=<versión> el móvil lo guarda un año (la versión cambia sola cuando cambia el archivo)
     cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"
@@ -1062,7 +1083,8 @@ from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
 class _SmartGZip(GZipMiddleware):
     async def __call__(self, scope, receive, send):
         p = scope.get("path", "") if scope["type"] == "http" else ""
-        if p == "/" or p.endswith(".js") or (p.startswith("/api/") and not p.startswith("/api/escucha/externo")):
+        streaming = p.startswith("/api/escucha/externo") or p == "/api/mac/archivos/preview"
+        if p == "/" or p.endswith(".js") or (p.startswith("/api/") and not streaming):
             return await super().__call__(scope, receive, send)
         return await self.app(scope, receive, send)
 

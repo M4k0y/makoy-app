@@ -16,7 +16,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-_lock = threading.Lock()
+from bloqueo import LOCK as _lock  # común: todos escriben estudio_amigos.json
 _fails_user, _fails_ip = {}, {}
 LOCK_USER, LOCK_IP = (5, 900), (20, 3600)
 

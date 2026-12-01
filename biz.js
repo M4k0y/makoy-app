@@ -1,8 +1,48 @@
+const BUSINESS = {};
+
+/* Vista CRUD agrupada por un campo de estado (estilo tablero) */
+async function crudBoard(el, cfg) {
+  const items = await DB.list(cfg.c);
+  const q = el.dataset.q || "";
+  const shown = items.filter(i => !q || JSON.stringify(i).toLowerCase().includes(q.toLowerCase()));
+  el.innerHTML = `<div class="card">
+    <div class="actions" style="margin:0;align-items:center"><button id="cbAdd">${esc(cfg.addLabel)}</button>
+    <input id="cbQ" placeholder="Buscar…" value="${esc(q)}" style="font:inherit;font-size:14px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1;min-width:140px">
+    <span class="meta">${items.length} en total</span></div>
+    ${cfg.intro ? `<p class="hint">${cfg.intro}</p>` : ""}
+    <div class="cols">${cfg.groups.map(g => {
+      const its = shown.filter(i => (i[cfg.groupBy] || cfg.groups[0]) === g).sort(cfg.sort || (() => 0));
+      return `<div class="col"><h4>${esc(g)} · ${its.length}</h4>${its.map(i => `<div class="it" data-id="${i.id}">${cfg.card(i)}</div>`).join("") || '<div class="empty" style="font-size:13px">—</div>'}</div>`;
+    }).join("")}</div></div>`;
+  const reload = () => crudBoard(el, cfg);
+  el.querySelector("#cbQ").oninput = e => { el.dataset.q = e.target.value; clearTimeout(el._t); el._t = setTimeout(() => { reload().then(() => { const i = el.querySelector("#cbQ"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 250); };
+  el.querySelector("#cbAdd").onclick = () => formModal(cfg.addLabel, cfg.fields, cfg.defaults ? cfg.defaults() : {}, async o => { await DB.add(cfg.c, o); reload(); });
+  el.querySelectorAll(".it").forEach(d => d.onclick = () => {
+    const it = items.find(i => i.id === d.dataset.id);
+    formModal("Editar", cfg.fields, it, async o => { await DB.put(cfg.c, it.id, o); reload(); }, async () => { await DB.del(cfg.c, it.id); reload(); });
+  });
+}
+
+/* Páginas para imprimir o guardar como PDF (presupuestos, tarjetas QR): se abren aparte */
+async function openPrintable(html) {
+  try {
+    const {id} = await dbRequest("/api/printable", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({html})});
+    if (!id) throw new Error("No se recibió el enlace para imprimir.");
+    const url = `${location.origin}/print/${encodeURIComponent(id)}`;
+    if (window.pywebview?.api?.open_external) {
+      await window.pywebview.api.open_external(url);
+      toast("Abierto en tu navegador. Desde ahí puedes guardarlo como PDF.");
+    } else if (!window.open(url, "_blank")) location.href = url;
+  } catch (error) {
+    toast(`No se pudo abrir la página para imprimir. ${error.message}`, 5000);
+  }
+}
+
 /* Negocio: clientes de la agencia, presupuestos, QR/NFC para reseñas y candidaturas de empleo */
 const CLIENT_STATES = ["Por contactar", "Contactado", "Reunión", "Propuesta enviada", "Cliente", "Descartado"];
 const dueTag = d => d ? `<span class="${daysTo(d) < 0 ? "due" : daysTo(d) <= 2 ? "soon" : ""}">${daysTo(d) < 0 ? "atrasado · " : ""}${fmtDate(d)}</span>` : "";
 
-MODULES.clientes = el => crudBoard(el, {
+BUSINESS.clientes = el => crudBoard(el, {
   c: "clientes", addLabel: "Nuevo negocio", groupBy: "estado", groups: CLIENT_STATES,
   intro: "Negocios de Cangas, Vigo o donde sea: en qué punto estás y cuál es el siguiente paso. Los próximos pasos salen en Inicio.",
   sort: (a, b) => (a.proxima || "9").localeCompare(b.proxima || "9"),
@@ -19,7 +59,7 @@ MODULES.clientes = el => crudBoard(el, {
 });
 
 const JOB_STATES = ["Preparando", "Enviada", "Entrevista", "Oferta", "Sin respuesta", "Rechazada"];
-MODULES.empleo = el => crudBoard(el, {
+BUSINESS.empleo = el => crudBoard(el, {
   c: "candidaturas", addLabel: "Nueva candidatura", groupBy: "estado", groups: JOB_STATES,
   intro: "Apunta cada candidatura. Por defecto te propongo volver a escribir a los 7 días si no contestan; te saldrá en Inicio.",
   sort: (a, b) => (b.fecha || "").localeCompare(a.fecha || ""),
@@ -42,7 +82,8 @@ const DEFAULT_SERVICES = [
   {nombre: "Imagen de marca básica", desc: "Logotipo, colores y tipografías con una guía de uso de una página.", tipo: "Pago único"},
   {nombre: "Mantenimiento mensual", desc: "Cambios en la web o la carta, copias de seguridad y soporte.", tipo: "Mensual"},
 ];
-MODULES.presu = async el => {
+BUSINESS.presu = async el => {
+  const $ = selector => el.querySelector(selector);
   let [servs, quotes, clients, st] = await Promise.all([DB.list("servicios"), DB.list("presupuestos"), DB.list("clientes"), settings()]);
   if (!servs.length) { for (const s of DEFAULT_SERVICES) await DB.add("servicios", {...s, precio: null}); servs = await DB.list("servicios"); }
   const draft = el._draft || (el._draft = {cliente: "", lineas: [], notas: "", validez: 15, iva: false, fecha: today()});
@@ -62,7 +103,7 @@ MODULES.presu = async el => {
       <div class="form"><label class="wide">Notas (plazos, qué incluye, forma de pago)<textarea id="qN">${esc(draft.notas)}</textarea></label></div>
       <div class="kpi" style="margin-top:12px"><div><small>Subtotal</small><strong id="qSub">${eur(sub)}</strong></div><div id="qIvaTotal" ${draft.iva ? "" : 'style="display:none"'}><small>Total con IVA</small><strong id="qTotal">${eur(sub * 1.21)}</strong></div></div>
       <div class="actions"><button id="qSave">Guardar y ver PDF</button><button class="ghost" id="qReset">Empezar de cero</button></div>
-      ${!st.negocio ? '<p class="hint">Pon tu nombre comercial y contacto en Inicio › Ajustes para que salgan en el presupuesto.</p>' : ""}</div>
+      ${!st.negocio ? '<p class="hint">Añade tus datos comerciales en <a href="/">Makoy</a> › Inicio › Ajustes para mostrarlos en el presupuesto.</p>' : ""}</div>
     <div class="card"><h3 style="margin:0">Tu catálogo</h3><p class="hint">Pon tus precios una vez; luego solo los añades. Los precios son tuyos: no pongo cifras por ti.</p>
       <div class="list">${servs.map(s => `<div class="lrow"><span class="grow">${esc(s.nombre)}<br><small>${s.precio != null ? eur(s.precio) : "sin precio"} · ${esc(s.tipo || "")}</small></span>
         <button class="ghost" data-add="${s.id}" style="padding:6px 10px;font-size:13px">Añadir</button><button class="x" data-ed="${s.id}">Editar</button></div>`).join("")}</div>
@@ -71,7 +112,7 @@ MODULES.presu = async el => {
   <div class="card" style="margin-top:14px"><h3 style="margin:0">Presupuestos guardados</h3>
     <div class="list">${quotes.sort((a, b) => b.creado.localeCompare(a.creado)).map(q => `<div class="lrow"><span class="grow">${esc(q.cliente)}<br><small>${fmtDate(q.fecha)} · Nº ${esc(q.numero)}</small></span><b>${eur(q.total)}</b>
       <button class="ghost" data-pdf="${q.id}" style="padding:6px 10px;font-size:13px">PDF</button><button class="x" data-dq="${q.id}">✕</button></div>`).join("") || '<div class="empty">Ninguno todavía.</div>'}</div></div>`;
-  const reload = () => MODULES.presu(el);
+  const reload = () => BUSINESS.presu(el);
   const sync = () => { draft.cliente = $("#qC").value; draft.fecha = $("#qF").value; draft.validez = +$("#qV").value || 15; draft.iva = $("#qI").checked; draft.notas = $("#qN").value; };
   ["#qC", "#qF", "#qV", "#qN"].forEach(s => $(s).onchange = sync);
   const updateTotals = () => {
@@ -151,7 +192,8 @@ function printQuote(q, st) {
 }
 
 /* --- QR y NFC para reseñas o cualquier enlace --- */
-MODULES.qr = async el => {
+BUSINESS.qr = async el => {
+  const $ = selector => el.querySelector(selector);
   if (el.dataset.ready) return;
   el.dataset.ready = 1;
   el.innerHTML = `<div class="grid2"><div class="card"><h3 style="margin:0">Crear QR</h3>
@@ -169,11 +211,12 @@ MODULES.qr = async el => {
   $("#qrGo").onclick = () => {
     const review = $("#qrT").value === "review";
     const link = review ? ($("#qrP").value.trim() ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent($("#qrP").value.trim())}` : "") : $("#qrU").value.trim();
-    if (!link) return alert(review ? "Pega el Place ID." : "Pega el enlace.");
+    if (!link) return toast(review ? "Pega el Place ID." : "Pega el enlace.");
+    if (!/^https?:\/\//i.test(link)) return toast("El enlace debe empezar por http:// o https://.");
     const svg = `/api/qr?data=${encodeURIComponent(link)}`, png = svg + "&fmt=png";
     $("#qrOut").innerHTML = `<div style="background:#fff;border-radius:14px;padding:14px;max-width:280px;margin:0 auto"><img src="${svg}" alt="QR" style="width:100%;display:block"></div>
       <p class="meta" style="word-break:break-all;margin-top:10px">${esc(link)}</p>
-      <div class="actions"><a href="${link}" target="_blank" rel="noopener"><button class="ghost">Probar enlace</button></a>
+      <div class="actions"><a href="${esc(link)}" target="_blank" rel="noopener"><button class="ghost">Probar enlace</button></a>
       <a href="${png}" download="qr.png"><button class="ghost">PNG</button></a><a href="${svg}" download="qr.svg"><button class="ghost">SVG (imprenta)</button></a>
       <button id="qrCard">Tarjeta para imprimir</button></div>
       <p class="hint"><b>NFC:</b> con la app gratuita NFC Tools en el iPhone, «Escribir» › «Añadir un registro» › «URL», pega este mismo enlace y acerca la pegatina NFC (NTAG213 o NTAG215).</p>`;
@@ -213,11 +256,11 @@ const RUTA_RES = [
 const rutaLoad = () => { try { return JSON.parse(localStorage.getItem(RUTA_KEY)) || {}; } catch (e) { return {}; } };
 const rutaSave = s => { try { localStorage.setItem(RUTA_KEY, JSON.stringify(s)); } catch (e) {} };
 
-MODULES.ruta = async el => {
+BUSINESS.ruta = async el => {
   const st = {fecha: today(), paso: "inicio", i: 0, hechos: {}, ...rutaLoad()};
   if (st.fecha !== today()) Object.assign(st, {fecha: today(), paso: "inicio", i: 0, hechos: {}});
   const stops = RUTA_DEF, done = Object.keys(st.hechos).length;
-  const go = (o) => { Object.assign(st, o); rutaSave(st); MODULES.ruta(el); };
+  const go = (o) => { Object.assign(st, o); rutaSave(st); BUSINESS.ruta(el); };
   const bar = `<div style="height:6px;border-radius:9px;background:var(--line,#ddd);overflow:hidden;margin:10px 0 16px"><div style="height:100%;width:${Math.round(done / stops.length * 100)}%;background:var(--accent,#0a6e8a);transition:width .3s"></div></div>`;
   const head = `<p class="meta">${done} de ${stops.length} sitios · ${fmtDate(st.fecha)}</p>${bar}`;
 
@@ -258,8 +301,8 @@ MODULES.ruta = async el => {
     const res = stops.map((s, k) => `<li>${esc(s.n)}: <b>${esc((RUTA_RES.find(r => r[0] === st.hechos[k]) || [])[1] || "")}</b></li>`).join("");
     el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Ruta terminada</h3>${head}<ul>${res}</ul>
       <p class="meta">Todo está guardado en Candidaturas. Vuelve en 5–7 días a los que te dijeron «pásate».</p>
-      <div class="actions"><button data-go="empleo">Ver candidaturas</button><button class="ghost" id="rinicio">Inicio de la ruta</button></div></div>`;
-    el.querySelector("[data-go]").onclick = () => window.go("empleo");
+      <div class="actions"><button id="rEmpleo">Ver candidaturas</button><button class="ghost" id="rinicio">Inicio de la ruta</button></div></div>`;
+    el.querySelector("#rEmpleo").onclick = () => { location.hash = "negocio/empleo"; };
     el.querySelector("#rinicio").onclick = () => go({paso: "inicio"});
     return;
   }
