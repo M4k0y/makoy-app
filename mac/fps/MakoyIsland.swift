@@ -184,6 +184,46 @@ func iniciarMIDI() {
 // ---------------- estado ----------------
 final class Isla: ObservableObject {
     @Published var juego: Juego?
+    @Published var inicioJuego: Date?
+    @Published var ecosistema: [String: Any]?
+    @Published var actividades: [String] = []
+    private var sondeando = false
+    private var ultimaSede: Date?
+    private var encargosActivos: [String] = []
+    private var modoAPI = false
+
+    @MainActor func sondearActividades() async {
+        guard panel, !sondeando else { return }
+        sondeando = true
+        defer { sondeando = false }
+        async let ai = try? MakoyLocal.request("/api/actividad")
+        async let downloads = try? MakoyLocal.request("/api/mac/descargas")
+        async let slow: Void = sondearSedeYModo()
+        let (activity, transfers, _) = await (ai, downloads, slow)
+        guard panel else { return }
+        ecosistema = activity as? [String: Any]
+        var lines = MakoyLocal.rows(transfers, "items").filter { $0["estado"] as? String == "active" }.map { row in
+            let total = row["total"] as? Double ?? 0
+            let done = row["hecho"] as? Double ?? 0
+            let progress = total > 0 ? "\(Int(min(100, max(0, done / total * 100)))) %" : "calculando tamaño"
+            return "↓ \(row["nombre"] as? String ?? "Descarga") · \(progress)"
+        }
+        lines += encargosActivos
+        if modoAPI || modo == "juego" { lines.append("Modo juego activo") }
+        actividades = lines
+    }
+
+    @MainActor private func sondearSedeYModo() async {
+        guard Date().timeIntervalSince(ultimaSede ?? .distantPast) >= 18 else { return }
+        ultimaSede = Date()
+        async let jobs = try? MakoyLocal.request("/api/sede/estado")
+        async let mode = try? MakoyLocal.request("/api/mac/modo-juego")
+        encargosActivos = await MakoyLocal.rows(jobs, "encargos")
+            .filter { $0["estado"] as? String == "en marcha" }
+            .map { "Sede · \($0["trabajador"] as? String ?? "Trabajador") en marcha" }
+        modoAPI = (await mode as? [String: Any])?["activo"] as? Bool ?? false
+    }
+
     @Published var cancion: Cancion? { didSet {
         if let u = cancion?.portada, u != oldValue?.portada { colorDe(u) }
         if cancion?.sonando != oldValue?.sonando { ajustarEspectro(); let c: Color = cancion?.sonando == true ? colorPortada : .white; if Tema.shared.c != c { Tema.shared.c = c } }  // el tap solo vive mientras suena
@@ -315,6 +355,7 @@ final class Isla: ObservableObject {
 
     func refrescarJuego() {
         let j = juegoAbierto()
+        if j?.app != juego?.app { inicioJuego = j == nil ? nil : Date() }
         if j != juego { withAnimation(muelle) { juego = j } }
     }
 
@@ -335,7 +376,8 @@ final class Isla: ObservableObject {
         for l in String(data: data, encoding: .utf8)?.split(separator: "\n") ?? [] {
             guard let o = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }
             let bs = (o["botones"] as? [[String: String]] ?? []).prefix(5).map { Boton(t: $0["t"] ?? "Abrir", accion: $0["accion"] ?? "", v: $0["v"] ?? "") }
-            let a = Aviso(titulo: o["titulo"] as? String ?? "Makoy", texto: o["texto"] as? String ?? "", icono: o["icono"] as? String ?? "bell.fill", botones: Array(bs))
+            let titulo = o["titulo"] as? String ?? "Makoy"
+            let a = Aviso(titulo: titulo == "¿De quién es este tema?" ? "Exportación de FL lista · ¿De quién es?" : titulo, texto: o["texto"] as? String ?? "", icono: o["icono"] as? String ?? "bell.fill", botones: Array(bs))
             historial.insert(a, at: 0); historial = Array(historial.prefix(5))
             withAnimation(.spring(response: 0.45, dampingFraction: 0.72)) { aviso = a }
             avisoHasta = Date().addingTimeInterval(a.botones.isEmpty ? 5 : a.botones.count > 3 ? 60 : 8)
@@ -429,40 +471,44 @@ struct EcualizadorGrande: View {  // 16 barras con el audio real; aparece en la 
     }
 }
 
+private final class IslandHighlight: ObservableObject {
+    @Published var active = false
+}
+
 struct PuntoRec: View {  // punto rojo que late mientras FL graba
-    @State private var on = false
+    @StateObject private var highlight = IslandHighlight()
     var body: some View {
         Circle().fill(Color.red).frame(width: 9, height: 9)
-            .shadow(color: .red.opacity(0.9), radius: on ? 5 : 1)
-            .opacity(on ? 1 : 0.45)
-            .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { on = true } }
+            .shadow(color: .red.opacity(0.9), radius: highlight.active ? 5 : 1)
+            .opacity(highlight.active ? 1 : 0.45)
+            .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { highlight.active = true } }
     }
 }
 
 struct Pastilla: View {  // botón redondo del panel; al pasar el ratón enseña sus acciones debajo
     let icono: String; let texto: String; var color: Color = .white; var activa = false; var hover: () -> Void = {}; let accion: () -> Void
-    @State private var encima = false
+    @StateObject private var highlight = IslandHighlight()
     @ObservedObject var tema = Tema.shared
     var body: some View {
         Button(action: accion) {
             VStack(spacing: 4) {
                 Group { if icono.hasPrefix("/") { Image(nsImage: iconoApp(icono)).resizable().frame(width: 26, height: 26).opacity(activa ? 1 : 0.85) } else { Image(systemName: icono).font(.system(size: 14, weight: .semibold)).foregroundColor(color) } }
-                    .frame(width: 38, height: 38).background(Circle().fill(tema.c.opacity(encima || activa ? 0.22 : 0.1)))
+                    .frame(width: 38, height: 38).background(Circle().fill(tema.c.opacity(highlight.active || activa ? 0.22 : 0.1)))
                 Text(texto).font(.system(size: 9, weight: .medium, design: .rounded)).opacity(activa ? 1 : 0.7).lineLimit(1)
             }.frame(width: 50)
-        }.buttonStyle(.plain).onHover { h in encima = h; if h { withAnimation(muelle) { hover() } } }
+        }.buttonStyle(.plain).onHover { h in highlight.active = h; if h { withAnimation(muelle) { hover() } } }
     }
 }
 
 struct Accion: View {  // botón pequeño con texto dentro del detalle
     let icono: String; let texto: String; let a: () -> Void
-    @State private var encima = false
+    @StateObject private var highlight = IslandHighlight()
     @ObservedObject var tema = Tema.shared
     var body: some View {
         Button(action: a) {
             HStack(spacing: 5) { Image(systemName: icono).font(.system(size: 10, weight: .semibold)); Text(texto).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1) }
-                .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(tema.c.opacity(encima ? 0.22 : 0.1)))
-        }.buttonStyle(.plain).onHover { encima = $0 }
+                .padding(.horizontal, 10).frame(height: 26).background(Capsule().fill(tema.c.opacity(highlight.active ? 0.22 : 0.1)))
+        }.buttonStyle(.plain).onHover { highlight.active = $0 }
     }
 }
 
@@ -485,7 +531,7 @@ struct Vista: View {
         if isla.juego != nil { h += 58 }
         h += 70 + 88  // apps + acciones de la que tiene el ratón
         if !isla.historial.isEmpty { h += 22 + CGFloat(min(isla.historial.count, 3)) * 22 }
-        return h + 10
+        return min(h + 154, 620)
     }
 
     var body: some View {
@@ -574,6 +620,7 @@ struct Vista: View {
 
     // ----- panel al pasar el ratón -----
     var panel: some View {
+        ScrollView {
         VStack(alignment: .leading, spacing: 12) {
             if isla.flActivo, let p = isla.preset {
                 VStack(alignment: .leading, spacing: 8) {
@@ -609,8 +656,9 @@ struct Vista: View {
                     ForEach(p.notas) { n in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: n.i).font(.system(size: 11, weight: .semibold)).foregroundColor(.orange).frame(width: 16)
-                            (Text(n.t + "  ").font(.system(size: 11.5, weight: .bold, design: .rounded))
-                             + Text(n.x).font(.system(size: 11.5, design: .rounded)).foregroundColor(.white.opacity(0.7)))
+                            let label = Text(n.t).font(.system(size: 11.5, weight: .bold, design: .rounded))
+                            let detail = Text(n.x).font(.system(size: 11.5, design: .rounded)).foregroundColor(.white.opacity(0.7))
+                            Text("\(label)  \(detail)")
                                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }.frame(height: 28, alignment: .top)
                     }
@@ -622,7 +670,10 @@ struct Vista: View {
                     Image(nsImage: icono(j.app)).resizable().frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     VStack(alignment: .leading, spacing: 2) {
                         Text(nombreBonito(j.app)).font(.system(size: 14, weight: .bold, design: .rounded)).lineLimit(1)
-                        Text(j.fps.map { "\($0) FPS" } ?? "Arrancando…").opacity(0.65)
+                        HStack(spacing: 5) {
+                            Text(j.fps.map { "\($0) FPS" } ?? "En marcha")
+                            if let start = isla.inicioJuego { Text(start, style: .timer).monospacedDigit() }
+                        }.opacity(0.65)
                     }
                     Spacer()
                     if let f = j.fps { Text("\(f)").font(.system(size: 26, weight: .heavy, design: .rounded)).monospacedDigit()
@@ -641,6 +692,7 @@ struct Vista: View {
                 Pastilla(icono: "music.mic", texto: isla.modo == "musica" ? "Música ON" : "M. música", color: isla.modo == "musica" ? .green : .white, activa: isla.modo == "musica") { ponerModo("musica"); isla.modo = isla.modo == "musica" ? "normal" : "musica" }
             }
             detalle.frame(height: 76).animation(muelle, value: isla.foco)
+            ecosystem
             if !isla.historial.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("AVISOS").font(.system(size: 9, weight: .bold, design: .rounded)).foregroundColor(Tema.shared.c).opacity(0.6)
@@ -656,7 +708,8 @@ struct Vista: View {
                 }
             }
         }
-        .padding(.horizontal, 20).padding(.top, notchH + 4).padding(.bottom, 10)
+        .padding(.horizontal, 20).padding(.bottom, 10)
+        }.padding(.top, notchH + 4)
         .overlay(alignment: .topTrailing) { BateriaVista().frame(height: notchH).padding(.trailing, 24) }  // batería junto al notch
     }
 
@@ -755,6 +808,47 @@ struct Vista: View {
         }
     }
 
+    private var ecosystem: some View {
+        let groups = MakoyLocal.rows(isla.ecosistema, "motores")
+        let tasks = groups.flatMap { group in
+            MakoyLocal.rows(group, "tareas").map { task in (group["nombre"] as? String ?? "IA", task) }
+        }
+        let total = tasks.compactMap { $0.1["progreso"] as? Int }.reduce(0, +) / max(tasks.count, 1)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text("Ecosistema").fontWeight(.semibold)
+                Spacer()
+                Button("Abrir actividad") { NSWorkspace.shared.open(MakoyLocal.base.appendingPathComponent("actividad")) }
+                    .buttonStyle(.plain).foregroundStyle(.cyan)
+            }
+            if let state = isla.ecosistema, state["deteccion_disponible"] as? Bool != false {
+                taskProgress("Total · \(tasks.count) tareas", total, state["restante"] as? Int ?? 0)
+                ForEach(Array(tasks.enumerated()), id: \.offset) { _, entry in
+                    let (name, task) = entry
+                    taskProgress("\(name) · \(task["titulo"] as? String ?? "Tarea")",
+                                 task["progreso"] as? Int ?? 0, task["restante"] as? Int ?? 0)
+                }
+            } else {
+                Text("Actividad sin datos").opacity(0.65)
+            }
+            ForEach(Array(isla.actividades.enumerated()), id: \.offset) { _, line in
+                Text(line).lineLimit(1)
+            }
+        }.font(.system(size: 11))
+    }
+
+    private func taskProgress(_ title: String, _ progress: Int, _ seconds: Int) -> some View {
+        let remaining = seconds >= 60 ? "\((seconds + 59) / 60) min" : "\(seconds) s"
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).lineLimit(1)
+                Spacer()
+                Text("\(progress) % · ~\(remaining)").monospacedDigit()
+            }
+            ProgressView(value: Double(min(100, max(0, progress))), total: 100).tint(.cyan)
+        }
+    }
+
     func ctrl(_ i: String, _ s: CGFloat = 14, _ a: @escaping () -> Void) -> some View {
         Button(action: a) { Image(systemName: i).font(.system(size: s)) }.buttonStyle(.plain)
     }
@@ -794,14 +888,14 @@ final class Lateral: ObservableObject {
 
 struct IconoLateral: View {
     let a: Acceso; let activa: Bool; let accion: () -> Void
-    @State private var encima = false
+    @StateObject private var highlight = IslandHighlight()
     @ObservedObject var tema = Tema.shared
     var body: some View {
         Button(action: accion) {
             ZStack(alignment: .trailing) {
                 Image(nsImage: icono(a.ruta)).resizable().interpolation(.high).frame(width: 40, height: 40)
                     .clipShape(RoundedRectangle(cornerRadius: a.juego ? 9 : 0, style: .continuous))
-                    .scaleEffect(encima ? 1.2 : 1).shadow(color: .black.opacity(encima ? 0.5 : 0), radius: 6)
+                    .scaleEffect(highlight.active ? 1.2 : 1).shadow(color: .black.opacity(highlight.active ? 0.5 : 0), radius: 6)
                     .frame(width: 72, height: 48)
                 if activa { Circle().fill(tema.c).frame(width: 4, height: 4).padding(.trailing, 4) }
             }
@@ -809,14 +903,14 @@ struct IconoLateral: View {
         }.buttonStyle(.plain)
         // nombre en una pastilla a la izquierda, fuera del lateral
         .overlay(alignment: .trailing) {
-            if encima {
+            if highlight.active {
                 Text(a.nombre).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Capsule().fill(Color.black.opacity(0.9)))
                     .offset(x: -82).transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
             }
         }
-        .onHover { h in withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { encima = h } }
+        .onHover { h in withAnimation(.spring(response: 0.25, dampingFraction: 0.7)) { highlight.active = h } }
     }
 }
 
@@ -894,7 +988,7 @@ final class Carpetas: ObservableObject {
 
 struct FilaArchivo: View {
     let u: URL; let carpeta: Bool; let entrar: () -> Void
-    @State private var encima = false
+    @StateObject private var highlight = IslandHighlight()
     @ObservedObject var tema = Tema.shared
     var body: some View {
         HStack(spacing: 8) {
@@ -904,9 +998,9 @@ struct FilaArchivo: View {
             if carpeta { Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).opacity(0.4) }
         }
         .padding(.horizontal, 8).frame(height: 28)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Tema.shared.c.opacity(encima ? 0.16 : 0)))
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Tema.shared.c.opacity(highlight.active ? 0.16 : 0)))
         .contentShape(Rectangle())
-        .onHover { encima = $0 }
+        .onHover { highlight.active = $0 }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(u) }
         .onTapGesture { if carpeta { entrar() } }
         // arrastrar a FL Studio o a cualquier app (también en pantalla completa)
@@ -983,7 +1077,7 @@ struct VistaCarpetas: View {
 final class App: NSObject, NSApplicationDelegate {
     var win: NSPanel!
     let isla = Isla()
-    let W: CGFloat = 480, H: CGFloat = 480
+    let W: CGFloat = 480, H: CGFloat = 620
     var dentro = false
 
     func pantalla() -> NSScreen? { NSScreen.screens.first { $0.safeAreaInsets.top > 0 } }
@@ -1006,6 +1100,14 @@ final class App: NSObject, NSApplicationDelegate {
         colocar()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.colocar() }
         crearFranja()
+        if CommandLine.arguments.contains("--smoke-test") {
+            print("MakoyIsland: panel y laterales creados")
+            NSApp.terminate(nil)
+            return
+        }
+        Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in await self?.isla.sondearActividades() }
+        }.tolerance = 1
         Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.isla.refrescarJuego() }.tolerance = 0.5
         var tic = 0
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -1180,6 +1282,7 @@ final class App: NSObject, NSApplicationDelegate {
             dentro = abrir
             win.ignoresMouseEvents = !abrir
             if abrir && isla.aviso == nil { isla.foco = isla.flActivo ? "fl" : "spotify"; withAnimation(muelle) { isla.panel = true } }
+            if abrir && isla.panel { Task { @MainActor in await isla.sondearActividades() } }
             if !abrir { withAnimation(muelle) { isla.panel = false } }
         }
     }
@@ -1249,12 +1352,17 @@ func muestraColor(_ r: NSRect, _ listo: @escaping (NSColor?) -> Void) {
 }
 
 
-let app = NSApplication.shared
-URLCache.shared = URLCache(memoryCapacity: 2_000_000, diskCapacity: 20_000_000)  // portadas: poca RAM, resto en disco
-app.setActivationPolicy(.accessory)
-let d = App()
-app.delegate = d
-app.run()
+@main
+struct MakoyIslandMain {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        URLCache.shared = URLCache(memoryCapacity: 2_000_000, diskCapacity: 20_000_000)
+        app.setActivationPolicy(.accessory)
+        let delegate = App()
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
 
 func iconoApp(_ a: String) -> NSImage { icono(a) }
 

@@ -8,7 +8,9 @@
 import json
 import os
 import secrets
+import shlex
 import subprocess
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -17,6 +19,7 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel
 
 import mac
+from bloqueo import escribir_atomico
 
 CRED = Path.home() / "Documents" / "Makoy" / "aria2.json"
 PUERTO = 6801  # 6800 es el de por defecto: se deja libre por si lo usa otra cosa
@@ -65,10 +68,35 @@ def _otro_aria2():
         if "aria2c" not in cmd or "grep" in cmd:
             continue
         if puerto is None:
-            puerto = _cred()["puerto"]
+            try:
+                puerto = json.loads(CRED.read_text())["puerto"]
+            except (OSError, ValueError, KeyError):
+                puerto = PUERTO
         if f"--rpc-listen-port={puerto}" not in cmd:
             return int(pid)
     return None
+
+
+def _gancho_fin(original):
+    """Conserva el gancho de la Bandeja y registra también las descargas de Makoy."""
+    ruta = CRED.with_name("aria2-completada.sh")
+    diario = Path(__file__).resolve().with_name("cerebro") / "eventos.py"
+    anterior = shlex.quote(original) + ' "$@"' if os.path.isfile(original) else "true"
+    comando = shlex.join([sys.executable, str(diario)])
+    escribir_atomico(ruta, f'#!/bin/sh\n{anterior}\nestado=$?\n{comando} "${{3:-}}" "${{1:-}}"\nexit "$estado"\n')
+    ruta.chmod(0o700)
+    return ruta
+
+
+def activas():
+    """Consulta solo el contador local, sin arrancar aria2 ni generar credenciales."""
+    cantidad = 0
+    if CRED.is_file():
+        try:
+            cantidad = int(rpc("getGlobalStat", timeout=1.5)["numActive"])
+        except (OSError, ValueError, KeyError, HTTPException):
+            pass
+    return {"activas": cantidad, "externas": bool(_otro_aria2())}
 
 
 def arrancar():
@@ -93,8 +121,7 @@ def arrancar():
             "--max-tries=0", "--retry-wait=10", "--timeout=60", "--connect-timeout=30",
             "--auto-file-renaming=false", "--allow-overwrite=false", "--file-allocation=none",
             "--check-integrity=true", "--console-log-level=warn", "--summary-interval=0"]
-    if os.path.isfile(hook):
-        argv.append(f"--on-download-complete={hook}")
+    argv.append(f"--on-download-complete={_gancho_fin(hook)}")
     with open(os.path.join(c["scripts"], "aria2_makoy.log"), "ab") as log:
         proceso = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
     for _ in range(30):

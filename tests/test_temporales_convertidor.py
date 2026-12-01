@@ -5,9 +5,12 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+import threading
 import time
 from types import SimpleNamespace
 import unittest
+
+from bloqueo import escribir_atomico
 
 
 class TemporalesConvertidor(unittest.TestCase):
@@ -24,15 +27,16 @@ class TemporalesConvertidor(unittest.TestCase):
         self.other.mkdir()
         (self.other / 'source.part').write_bytes(b'otro fragmento ficticio')
         source = Path(__file__).resolve().parents[1] / 'app.py'
-        node = next(n for n in ast.parse(source.read_text()).body
-                    if isinstance(n, ast.FunctionDef) and n.name == 'process')
+        nodes = [n for n in ast.parse(source.read_text()).body
+                 if isinstance(n, ast.FunctionDef) and n.name in ('process', '_guardar_info')]
         self.scope = {'LIBRARY': self.root, 'time': time, 'json': json, 're': re,
                       'shutil': shutil, 'traceback': SimpleNamespace(print_exc=lambda: None),
                       'MODES': {'none': None, 'stems': {'model': 'ficticio'}},
                       'set_step': lambda *a: None,
                       'analyze': lambda *a: {'bpm': 120},
-                      'run_demucs': lambda *a: None}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), str(source), 'exec'), self.scope)
+                      'run_demucs': lambda *a: None, 'registrar': lambda *a: None,
+                      '_info_lock': threading.Lock(), 'escribir_atomico': escribir_atomico}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), self.scope)
 
     def successful_download(self, job):
         folder = self.root / 'audio-final'

@@ -31,8 +31,8 @@ def registrar(tipo, texto):
             linea = f"- {datetime.now().astimezone().isoformat(timespec='seconds')} · {clase} · {mensaje}"
             escribir_atomico(ruta, anterior.rstrip("\n") + "\n" + linea + "\n")
         return True
-    except (OSError, UnicodeError):
-        _log.exception("No se pudo registrar el evento %s", tipo)
+    except (OSError, UnicodeError) as error:
+        _log.warning("No se pudo registrar el evento %s: %s", tipo, error)
         return False
 
 

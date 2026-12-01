@@ -280,6 +280,66 @@ def tailscale_ip():
     return None
 
 
+MOBILE_APPS = {
+    "makoy": ("Makoy", "/"),
+    "sede": ("Sede", "/sede"),
+    "arena": ("Arena", "/app/juegos"),
+    "boveda": ("Bóveda", "/app/archivos"),
+    "actividad": ("Actividad", "/actividad"),
+    "demos": ("Demos", "/demos"),
+}
+
+
+def tailscale_dns_name():
+    for cli in dict.fromkeys((shutil.which("tailscale"), "/Applications/Tailscale.app/Contents/MacOS/Tailscale")):
+        if not cli:
+            continue
+        try:
+            result = subprocess.run([cli, "status", "--json"], capture_output=True,
+                                    text=True, check=True, timeout=2)
+            name = json.loads(result.stdout)["Self"]["DNSName"].rstrip(".")
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+        if name and len(name) <= 253 and all(
+            re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?", label)
+            for label in name.split(".")
+        ):
+            return name
+    return None
+
+
+@app.get("/api/enlaces")
+def mobile_links(request: Request):
+    if request.state.user["role"] != "admin":
+        raise HTTPException(403)
+    ip = tailscale_ip()
+    host = (tailscale_dns_name() or ip) if ip else None
+    return JSONResponse({
+        key: {"nombre": name, "ruta": path, "url": f"http://{host}:8765{path}" if host else None}
+        for key, (name, path) in MOBILE_APPS.items()
+    }, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/enlaces", include_in_schema=False)
+def mobile_links_page(request: Request, app: str = "makoy"):
+    if request.state.user["role"] != "admin":
+        raise HTTPException(403)
+    if app not in MOBILE_APPS:
+        raise HTTPException(404)
+    name, path = MOBILE_APPS[app]
+    return HTMLResponse(f"""<!doctype html>
+<html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abrir {name} en el móvil</title>
+<style>
+body{{color-scheme:light dark;font:1rem system-ui;max-width:36rem;margin:3rem auto;padding:0 1.25rem}}
+</style>
+<main><a href="{path}?app=mac">Volver a {name}</a>
+<h1>Abrir {name} en el móvil</h1>
+<div data-enlace-movil="{app}" id="enlace-movil"></div></main>
+<script defer src="/enlaces.js"></script></html>""", headers={"Cache-Control": "no-store"})
+
+
 PUBLIC_URL = "https://alvaros-macbook-air.tail2c835f.ts.net"
 
 
@@ -1029,7 +1089,7 @@ def to_midi(body: ToMidiIn):
 def static_js(name: str, request: Request):
     if name == "biz" and request.state.user["role"] != "admin":
         raise HTTPException(403)
-    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links"):
+    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links", "enlaces"):
         raise HTTPException(404)
     # con ?v=<versión> el móvil lo guarda un año (la versión cambia sola cuando cambia el archivo)
     cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"

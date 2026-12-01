@@ -8,7 +8,7 @@ launchctl bootout gui/$U/local.makoy.fps 2>/dev/null || true
 rm -rf ~/Applications/MakoyFPS.app ~/Library/LaunchAgents/local.makoy.fps.plist
 APP=~/Applications/MakoyIsland.app
 mkdir -p "$APP/Contents/MacOS"
-swiftc -O -parse-as-library -o "$APP/Contents/MacOS/MakoyIsland" MakoyIsland.swift 2>/dev/null || swiftc -O -o "$APP/Contents/MacOS/MakoyIsland" MakoyIsland.swift
+swiftc -O -parse-as-library -o "$APP/Contents/MacOS/MakoyIsland" ../extras/MakoyLocal.swift MakoyIsland.swift
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

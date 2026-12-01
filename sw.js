@@ -43,6 +43,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin || u.search.includes("fmt=")) return;
+  if (u.pathname === "/enlaces") return;
   const shell = r.mode === "navigate" || /\.(js|png|json)$/.test(u.pathname) || /^\/api\/(me|estudio\/projects|lylium\/feed|perfil|playlists)/.test(u.pathname);
   if (!shell) return;
   e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open("makoy-shell").then(c => c.put(r.mode === "navigate" ? "/" : r, cp)); } return res; })

@@ -1216,7 +1216,7 @@ html[data-anim="0"] .trk-play.sonando .num::after{animation:none}
 <div class="wrap">
   <header class="top" id="top"><div class="topin"><h1 id="ptitle">Makoy</h1><nav class="secnav" id="secnav"></nav></div>
     <div class="tabs" id="subnav"></div></header>
-  <nav id="app-links" class="app-links" aria-label="Aplicaciones de Makoy" hidden></nav>
+  <nav id="app-links" data-enlace-movil="makoy" class="app-links" aria-label="Aplicaciones de Makoy" hidden></nav>
 
   <section id="tab-inicio" hidden></section>
   <section id="tab-dl" hidden>
@@ -1681,5 +1681,6 @@ loadLib();
 <script src="/consigna.js?v=1"></script>
 <script>if (/app=mac/.test(location.search)) document.body.classList.add("mac");
 boot();</script>
+<script defer src="/enlaces.js"></script>
 </body>
 </html>

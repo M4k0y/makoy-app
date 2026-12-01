@@ -18,6 +18,8 @@ from fastapi import File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 
+from permisos import exigir_admin as admin
+
 from nube import ARCHIVOS as ROOT, ESTUDIO as _EST
 INBOX = _EST / "Exportar aquí"
 INDEX = Path.home() / "Documents" / "Makoy" / "archivos.json"
@@ -146,9 +148,6 @@ def _watch():
 
 
 _conv_lock = __import__('threading').Lock()
-
-
-from permisos import exigir_admin as admin
 
 
 def register(app, friends, safe_name):

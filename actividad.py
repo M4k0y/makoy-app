@@ -88,13 +88,31 @@ def _titulo(texto, reserva):
     return (texto[:87] + "…") if len(texto) > 88 else (texto or reserva)
 
 
+def _quitar_add_dir(texto):
+    """Quita «--add-dir <ruta>» aunque la ruta tenga espacios (ps no conserva las comillas)."""
+    t = texto.split(" ")
+    out, i = [], 0
+    while i < len(t):
+        if t[i] == "--add-dir" and i + 1 < len(t):
+            j, ruta = i + 1, t[i + 1]
+            while j + 1 < len(t) and not os.path.exists(ruta) and not t[j + 1].startswith("-"):
+                j += 1
+                ruta += " " + t[j]
+            i = j + 1
+            continue
+        out.append(t[i])
+        i += 1
+    return " ".join(out)
+
+
 def _identificar(args):
     codex = re.match(r'^\S*\bcodex\s+(?:(?:-a|--ask-for-approval|-c|--config)\s+\S+\s+)*exec(?:\s+(.*))?$', args)
     if codex:
+        resto = _quitar_add_dir(codex[1] or "")
         prompt = re.sub(
             r'^(?:(?:--json|--skip-git-repo-check|--ephemeral|--full-auto|--non-interactive)\s+'
             r'|(?:-s|--sandbox|-m|--model|-C|--cd|-c|--config|-o|--output-last-message)\s+\S+\s+'
-            r'|--\s+)*', "", codex[1] or "",
+            r'|--\s+)*', "", resto,
         )
         return "codex", _titulo(prompt, "Codex")
     claude = re.match(r'^\S*\bclaude(?:\s+(.*))?$', args)

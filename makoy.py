@@ -474,7 +474,7 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
     @app.get("/api/compose/midis")
     def compose_midis():
         import app as _a
-        u = _who()
+        u = _a.cur()
         out = []
         for p in sorted((LIBRARY / "MIDI").glob("*/info.json"), reverse=True):
             try:
