@@ -1,0 +1,272 @@
+/* Negocio: clientes de la agencia, presupuestos, QR/NFC para reseñas y candidaturas de empleo */
+const CLIENT_STATES = ["Por contactar", "Contactado", "Reunión", "Propuesta enviada", "Cliente", "Descartado"];
+const dueTag = d => d ? `<span class="${daysTo(d) < 0 ? "due" : daysTo(d) <= 2 ? "soon" : ""}">${daysTo(d) < 0 ? "atrasado · " : ""}${fmtDate(d)}</span>` : "";
+
+MODULES.clientes = el => crudBoard(el, {
+  c: "clientes", addLabel: "Nuevo negocio", groupBy: "estado", groups: CLIENT_STATES,
+  intro: "Negocios de Cangas, Vigo o donde sea: en qué punto estás y cuál es el siguiente paso. Los próximos pasos salen en Inicio.",
+  sort: (a, b) => (a.proxima || "9").localeCompare(b.proxima || "9"),
+  fields: [
+    {k: "nombre", label: "Negocio"}, {k: "tipo", label: "Tipo (bar, peluquería…)"}, {k: "zona", label: "Zona"},
+    {k: "estado", label: "Estado", type: "select", options: CLIENT_STATES},
+    {k: "contacto", label: "Persona de contacto"}, {k: "telefono", label: "Teléfono", type: "tel"},
+    {k: "instagram", label: "Instagram o web"}, {k: "servicios", label: "Qué le encaja (web, carta, NFC…)"},
+    {k: "siguiente", label: "Siguiente paso", wide: true}, {k: "proxima", label: "Fecha del siguiente paso", type: "date"},
+    {k: "notas", label: "Notas", type: "textarea"},
+  ],
+  defaults: () => ({estado: "Por contactar", proxima: today()}),
+  card: c => `<b>${esc(c.nombre || "Sin nombre")}</b><small>${esc([c.tipo, c.zona].filter(Boolean).join(" · "))}</small>${c.siguiente ? `<small>→ ${esc(c.siguiente)} ${dueTag(c.proxima)}</small>` : ""}`,
+});
+
+const JOB_STATES = ["Preparando", "Enviada", "Entrevista", "Oferta", "Sin respuesta", "Rechazada"];
+MODULES.empleo = el => crudBoard(el, {
+  c: "candidaturas", addLabel: "Nueva candidatura", groupBy: "estado", groups: JOB_STATES,
+  intro: "Apunta cada candidatura. Por defecto te propongo volver a escribir a los 7 días si no contestan; te saldrá en Inicio.",
+  sort: (a, b) => (b.fecha || "").localeCompare(a.fecha || ""),
+  fields: [
+    {k: "empresa", label: "Empresa"}, {k: "puesto", label: "Puesto"}, {k: "lugar", label: "Lugar"},
+    {k: "estado", label: "Estado", type: "select", options: JOB_STATES},
+    {k: "via", label: "Dónde la viste (InfoJobs, en persona…)"}, {k: "enlace", label: "Enlace de la oferta", type: "url"},
+    {k: "fecha", label: "Fecha de envío", type: "date"}, {k: "seguimiento", label: "Volver a escribir el", type: "date"},
+    {k: "contacto", label: "Contacto (nombre, email o teléfono)"}, {k: "notas", label: "Notas", type: "textarea"},
+  ],
+  defaults: () => ({estado: "Enviada", fecha: today(), seguimiento: addDays(today(), 7)}),
+  card: c => `<b>${esc(c.empresa || "—")}</b><small>${esc([c.puesto, c.lugar].filter(Boolean).join(" · "))}</small>${c.seguimiento && ["Enviada", "Entrevista"].includes(c.estado) ? `<small>Seguimiento: ${dueTag(c.seguimiento)}</small>` : ""}`,
+});
+
+/* --- presupuestos --- */
+const DEFAULT_SERVICES = [
+  {nombre: "Web sencilla para negocio local", desc: "Una página con información, horario, ubicación, contacto y enlace a reseñas. Dominio y hosting aparte.", tipo: "Pago único"},
+  {nombre: "Carta digital con QR", desc: "Carta accesible desde el móvil, con QR para las mesas. Incluye cambios de precios durante el periodo acordado.", tipo: "Pago único"},
+  {nombre: "Pack de reseñas NFC + QR", desc: "Tarjetas o expositores NFC y QR que llevan directamente a dejar una reseña en Google.", tipo: "Pago único"},
+  {nombre: "Imagen de marca básica", desc: "Logotipo, colores y tipografías con una guía de uso de una página.", tipo: "Pago único"},
+  {nombre: "Mantenimiento mensual", desc: "Cambios en la web o la carta, copias de seguridad y soporte.", tipo: "Mensual"},
+];
+MODULES.presu = async el => {
+  let [servs, quotes, clients, st] = await Promise.all([DB.list("servicios"), DB.list("presupuestos"), DB.list("clientes"), settings()]);
+  if (!servs.length) { for (const s of DEFAULT_SERVICES) await DB.add("servicios", {...s, precio: null}); servs = await DB.list("servicios"); }
+  const draft = el._draft || (el._draft = {cliente: "", lineas: [], notas: "", validez: 15, iva: false, fecha: today()});
+  const subtotal = () => draft.lineas.reduce((s, l) => s + (+l.precio || 0) * (+l.cant || 1), 0);
+  const sub = subtotal();
+  el.innerHTML = `<div class="grid2">
+    <div class="card"><h3 style="margin:0">Nuevo presupuesto</h3>
+      <div class="form">
+        <label class="wide">Cliente<input id="qC" list="qCl" value="${esc(draft.cliente)}" placeholder="Nombre del negocio"><datalist id="qCl">${clients.map(c => `<option value="${esc(c.nombre)}">`).join("")}</datalist></label>
+        <label>Fecha<input type="date" id="qF" value="${draft.fecha}"></label><label>Válido (días)<input type="number" id="qV" value="${draft.validez}"></label>
+        <label class="wide" style="flex-direction:row;align-items:center;gap:6px;color:var(--ink);font-size:14px"><input type="checkbox" id="qI" ${draft.iva ? "checked" : ""}> Añadir IVA (21 %): actívalo solo si facturas con IVA</label>
+      </div>
+      <div class="list" style="margin-top:14px">${draft.lineas.map((l, i) => `<div class="lrow quote-line"><span class="grow">${esc(l.nombre)}<br><small>${esc(l.tipo || "")}</small></span>
+        <input data-c="${i}" aria-label="Cantidad de ${esc(l.nombre)}" type="number" value="${l.cant}" min="1" style="width:52px;font:inherit;font-size:13px;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">×
+        <input data-p="${i}" aria-label="Precio de ${esc(l.nombre)} en euros" type="number" inputmode="decimal" step="0.01" value="${l.precio ?? ""}" placeholder="€" style="width:80px;font:inherit;font-size:13px;padding:5px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)">
+        <button class="x" data-rm="${i}" aria-label="Quitar ${esc(l.nombre)}">✕</button></div>`).join("") || '<div class="empty">Añade servicios desde tu catálogo →</div>'}</div>
+      <div class="form"><label class="wide">Notas (plazos, qué incluye, forma de pago)<textarea id="qN">${esc(draft.notas)}</textarea></label></div>
+      <div class="kpi" style="margin-top:12px"><div><small>Subtotal</small><strong id="qSub">${eur(sub)}</strong></div><div id="qIvaTotal" ${draft.iva ? "" : 'style="display:none"'}><small>Total con IVA</small><strong id="qTotal">${eur(sub * 1.21)}</strong></div></div>
+      <div class="actions"><button id="qSave">Guardar y ver PDF</button><button class="ghost" id="qReset">Empezar de cero</button></div>
+      ${!st.negocio ? '<p class="hint">Pon tu nombre comercial y contacto en Inicio › Ajustes para que salgan en el presupuesto.</p>' : ""}</div>
+    <div class="card"><h3 style="margin:0">Tu catálogo</h3><p class="hint">Pon tus precios una vez; luego solo los añades. Los precios son tuyos: no pongo cifras por ti.</p>
+      <div class="list">${servs.map(s => `<div class="lrow"><span class="grow">${esc(s.nombre)}<br><small>${s.precio != null ? eur(s.precio) : "sin precio"} · ${esc(s.tipo || "")}</small></span>
+        <button class="ghost" data-add="${s.id}" style="padding:6px 10px;font-size:13px">Añadir</button><button class="x" data-ed="${s.id}">Editar</button></div>`).join("")}</div>
+      <div class="actions"><button class="ghost" id="sNew">Nuevo servicio</button></div></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3 style="margin:0">Presupuestos guardados</h3>
+    <div class="list">${quotes.sort((a, b) => b.creado.localeCompare(a.creado)).map(q => `<div class="lrow"><span class="grow">${esc(q.cliente)}<br><small>${fmtDate(q.fecha)} · Nº ${esc(q.numero)}</small></span><b>${eur(q.total)}</b>
+      <button class="ghost" data-pdf="${q.id}" style="padding:6px 10px;font-size:13px">PDF</button><button class="x" data-dq="${q.id}">✕</button></div>`).join("") || '<div class="empty">Ninguno todavía.</div>'}</div></div>`;
+  const reload = () => MODULES.presu(el);
+  const sync = () => { draft.cliente = $("#qC").value; draft.fecha = $("#qF").value; draft.validez = +$("#qV").value || 15; draft.iva = $("#qI").checked; draft.notas = $("#qN").value; };
+  ["#qC", "#qF", "#qV", "#qN"].forEach(s => $(s).onchange = sync);
+  const updateTotals = () => {
+    const amount = subtotal();
+    el.querySelector("#qSub").textContent = eur(amount);
+    el.querySelector("#qTotal").textContent = eur(amount * 1.21);
+    el.querySelector("#qIvaTotal").style.display = draft.iva ? "" : "none";
+  };
+  $("#qI").onchange = () => { sync(); updateTotals(); };
+  el.querySelectorAll("[data-c]").forEach(i => i.oninput = () => {
+    draft.lineas[i.dataset.c].cant = +i.value || 1;
+    updateTotals();
+  });
+  el.querySelectorAll("[data-p]").forEach(i => i.oninput = () => {
+    draft.lineas[i.dataset.p].precio = i.value === "" ? null : +i.value;
+    updateTotals();
+  });
+  el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => { sync(); draft.lineas.splice(b.dataset.rm, 1); reload(); });
+  el.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { sync(); const s = servs.find(x => x.id === b.dataset.add); draft.lineas.push({nombre: s.nombre, desc: s.desc, tipo: s.tipo, precio: s.precio, cant: 1}); reload(); });
+  const sFields = [{k: "nombre", label: "Servicio", wide: true}, {k: "precio", label: "Precio (€)", type: "number"}, {k: "tipo", label: "Tipo", type: "select", options: ["Pago único", "Mensual", "Anual"]}, {k: "desc", label: "Descripción (sale en el PDF)", type: "textarea"}];
+  el.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => { const s = servs.find(x => x.id === b.dataset.ed);
+    formModal("Editar servicio", sFields, s, async o => { await DB.put("servicios", s.id, o); reload(); }, async () => { await DB.del("servicios", s.id); reload(); }); });
+  $("#sNew").onclick = () => formModal("Nuevo servicio", sFields, {tipo: "Pago único"}, async o => { await DB.add("servicios", o); reload(); });
+  $("#qReset").onclick = () => { el._draft = null; reload(); };
+  $("#qSave").onclick = async e => {
+    sync();
+    draft.cliente = draft.cliente.trim();
+    if (!draft.cliente) return toast("Pon el cliente.");
+    if (!draft.fecha) return toast("Pon la fecha del presupuesto.");
+    if (!draft.lineas.length) return toast("Añade al menos un servicio.");
+    if (draft.lineas.some(l => l.precio == null)) return toast("Hay servicios sin precio.");
+    const b = e.currentTarget;
+    const sub = subtotal();
+    const numero = `${new Date().getFullYear()}-${String(quotes.length + 1).padStart(3, "0")}`;
+    const controls = [...el.querySelectorAll("input,textarea,#qSave,#qReset,[data-add],[data-rm]")]
+      .filter(control => !control.disabled);
+    controls.forEach(control => { control.disabled = true; });
+    b.textContent = "Guardando…";
+    let guardado = false;
+    try {
+      const q = await DB.add("presupuestos", {...draft, numero, total: draft.iva ? sub * 1.21 : sub, subtotal: sub});
+      guardado = true;
+      el._draft = null;
+      await printQuote(q, st);
+      await reload();
+    } catch (error) {
+      toast(guardado ? `Presupuesto guardado. No se pudo actualizar la lista. ${error.message}` : error.message);
+    } finally {
+      if (guardado) b.textContent = "Guardado";
+      else {
+        controls.forEach(control => { control.disabled = false; });
+        b.textContent = "Guardar y ver PDF";
+      }
+    }
+  };
+  el.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => printQuote(quotes.find(q => q.id === b.dataset.pdf), st));
+  el.querySelectorAll("[data-dq]").forEach(b => b.onclick = async () => { if (confirm("¿Borrar este presupuesto?")) { await DB.del("presupuestos", b.dataset.dq); reload(); } });
+};
+function printQuote(q, st) {
+  const until = addDays(q.fecha, +q.validez || 15);
+  return openPrintable(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Presupuesto ${esc(q.numero)} · ${esc(q.cliente)}</title>
+  <style>body{font:14px/1.5 -apple-system,Helvetica,Arial,sans-serif;color:#1d1d1f;max-width:720px;margin:40px auto;padding:0 28px}
+  h1{font-size:28px;margin:0 0 4px;letter-spacing:-.02em}.mute{color:#6e6e73}table{width:100%;border-collapse:collapse;margin-top:28px}
+  th{text-align:left;font-size:12px;color:#6e6e73;font-weight:500;border-bottom:1px solid #ddd;padding:8px 0}td{padding:12px 0;border-bottom:1px solid #eee;vertical-align:top}
+  td.n{text-align:right;white-space:nowrap;padding-left:16px}.tot{margin-top:18px;text-align:right;font-size:16px}.tot b{font-size:22px}
+  header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start}.btn{margin-top:30px}@media print{.btn{display:none}body{margin:0}}</style></head><body>
+  <header><div><h1>Presupuesto</h1><div class="mute">Nº ${esc(q.numero)} · ${new Date(q.fecha + "T12:00").toLocaleDateString("es-ES", {day: "numeric", month: "long", year: "numeric"})}</div></div>
+  <div style="text-align:right">${st.negocio ? `<b>${esc(st.negocio)}</b><br>` : ""}<span class="mute">${[st.email, st.telefono, st.web].filter(Boolean).map(esc).join("<br>")}</span></div></header>
+  <p style="margin-top:28px"><span class="mute">Para</span><br><b style="font-size:16px">${esc(q.cliente)}</b></p>
+  <table><tr><th>Servicio</th><th style="text-align:right">Cant.</th><th style="text-align:right">Precio</th><th style="text-align:right">Importe</th></tr>
+  ${q.lineas.map(l => `<tr><td><b>${esc(l.nombre)}</b>${l.tipo === "Mensual" ? " <span class='mute'>(al mes)</span>" : l.tipo === "Anual" ? " <span class='mute'>(al año)</span>" : ""}<br><span class="mute">${esc(l.desc || "")}</span></td>
+  <td class="n">${l.cant}</td><td class="n">${eur(l.precio)}</td><td class="n">${eur(l.precio * l.cant)}</td></tr>`).join("")}</table>
+  <div class="tot">${q.iva ? `Subtotal ${eur(q.subtotal)}<br>IVA (21 %) ${eur(q.subtotal * 0.21)}<br>` : ""}<b>Total ${eur(q.total)}</b>${q.iva ? "" : "<br><span class='mute' style='font-size:12px'>Impuestos no incluidos</span>"}</div>
+  ${q.notas ? `<p style="margin-top:28px;white-space:pre-wrap">${esc(q.notas)}</p>` : ""}
+  <p class="mute" style="margin-top:28px">Presupuesto válido hasta el ${new Date(until + "T12:00").toLocaleDateString("es-ES", {day: "numeric", month: "long", year: "numeric"})}.</p>
+  <button class="btn" onclick="print()">Guardar como PDF o imprimir</button></body></html>`);
+}
+
+/* --- QR y NFC para reseñas o cualquier enlace --- */
+MODULES.qr = async el => {
+  if (el.dataset.ready) return;
+  el.dataset.ready = 1;
+  el.innerHTML = `<div class="grid2"><div class="card"><h3 style="margin:0">Crear QR</h3>
+    <div class="form">
+      <label class="wide">Tipo<select id="qrT"><option value="review">Reseña en Google (con Place ID)</option><option value="url">Cualquier enlace (carta, web, Instagram…)</option></select></label>
+      <label class="wide" id="qrPW">Place ID del negocio<input id="qrP" placeholder="ChIJ…"></label>
+      <label class="wide" id="qrUW" hidden>Enlace<input id="qrU" type="url" placeholder="https://"></label>
+      <label class="wide">Texto de la tarjeta<input id="qrTx" value="¿Te ha gustado? Déjanos tu reseña"></label>
+      <label class="wide">Nombre del negocio (para la tarjeta)<input id="qrN"></label>
+    </div>
+    <p class="hint" id="qrHelp">El Place ID se busca en el <a href="https://developers.google.com/maps/documentation/places/web-service/place-id" target="_blank" rel="noopener" style="color:var(--accent)">buscador oficial de Place ID de Google</a>: escribes el negocio y copias el código que empieza por «ChIJ».</p>
+    <div class="actions"><button id="qrGo">Generar</button></div></div>
+    <div class="card" id="qrOut"><p class="meta">Aquí aparecerá el QR.</p></div></div>`;
+  $("#qrT").onchange = () => { const r = $("#qrT").value === "review"; $("#qrPW").hidden = !r; $("#qrHelp").hidden = !r; $("#qrUW").hidden = r; };
+  $("#qrGo").onclick = () => {
+    const review = $("#qrT").value === "review";
+    const link = review ? ($("#qrP").value.trim() ? `https://search.google.com/local/writereview?placeid=${encodeURIComponent($("#qrP").value.trim())}` : "") : $("#qrU").value.trim();
+    if (!link) return alert(review ? "Pega el Place ID." : "Pega el enlace.");
+    const svg = `/api/qr?data=${encodeURIComponent(link)}`, png = svg + "&fmt=png";
+    $("#qrOut").innerHTML = `<div style="background:#fff;border-radius:14px;padding:14px;max-width:280px;margin:0 auto"><img src="${svg}" alt="QR" style="width:100%;display:block"></div>
+      <p class="meta" style="word-break:break-all;margin-top:10px">${esc(link)}</p>
+      <div class="actions"><a href="${link}" target="_blank" rel="noopener"><button class="ghost">Probar enlace</button></a>
+      <a href="${png}" download="qr.png"><button class="ghost">PNG</button></a><a href="${svg}" download="qr.svg"><button class="ghost">SVG (imprenta)</button></a>
+      <button id="qrCard">Tarjeta para imprimir</button></div>
+      <p class="hint"><b>NFC:</b> con la app gratuita NFC Tools en el iPhone, «Escribir» › «Añadir un registro» › «URL», pega este mismo enlace y acerca la pegatina NFC (NTAG213 o NTAG215).</p>`;
+    $("#qrCard").onclick = () => {
+      openPrintable(`<!doctype html><html><head><meta charset="utf-8"><title>Tarjeta QR</title><style>body{font-family:-apple-system,Helvetica,sans-serif;display:flex;flex-wrap:wrap;gap:10mm;padding:10mm}
+      .c{width:85mm;height:55mm;border:1px solid #ddd;border-radius:4mm;display:flex;align-items:center;gap:5mm;padding:5mm;box-sizing:border-box}
+      .c img{width:38mm;height:38mm}.c b{font-size:13pt;display:block;margin-bottom:2mm}.c span{font-size:10pt;color:#555}@media print{button{display:none}}</style></head><body>
+      ${Array(4).fill(`<div class="c"><img src="${location.origin + png}"><div><b>${esc($("#qrTx").value)}</b><span>${esc($("#qrN").value)}</span></div></div>`).join("")}
+      <button onclick="print()" style="width:100%">Imprimir</button></body></html>`);
+    };
+  };
+};
+
+/* --- ruta para dejar el CV en persona: flujo paso a paso; cada visita se guarda en candidaturas --- */
+const RUTA_KEY = "makoy-ruta-cv";
+const RUTA_DEF = [
+  {n: "Oficina de Emprego de Cangas", d: "Avenida Lugo 37 · 886 120 680", t: "Pide el alta como demandante aquí (sigues en Alcalá) y pregunta por cursos de manipulador de alimentos y carretilla. Lleva el DNI.", cv: false},
+  {n: "Lidl Cangas", d: "Avenida de Bueu 53", t: "Di que ya tienes perfil en su web y que te interesa esta tienda porque vives cerca. Pregunta por refuerzo de Navidad."},
+  {n: "Froiz (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
+  {n: "Gadis (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
+  {n: "Eroski (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
+  {n: "Alcampo Cangas", d: "Avenida Xosé María Castroviejo", t: "Caja y reposición. Pregunta si cogen gente para Navidad."},
+  {n: "Carrefour Express A Portela", d: "Estrada da Magdalena 59", t: "Abre de 7 a 23: entra en un momento sin cola."},
+  {n: "BricoCentro O Morrazo", d: "Polígono A Portela", t: "Les escribiste el 10/11. Di: «Os escribí hace unos días y quería traerlo en mano»."},
+  {n: "Cash Galicia", d: "Polígono A Portela", t: "Les escribiste el 10/11. Refuerza en mano."},
+  {n: "Lusomar", d: "Polígono A Portela", t: "Les escribiste el 10/11. Refuerza en mano."},
+];
+const RUTA_RES = [
+  ["dejado", "Dejé el CV", "Enviada"], ["volver", "Volver otro día", "Preparando"],
+  ["no", "No cogen gente", "Rechazada"], ["salto", "Me lo salto", null],
+];
+const rutaLoad = () => { try { return JSON.parse(localStorage.getItem(RUTA_KEY)) || {}; } catch (e) { return {}; } };
+const rutaSave = s => { try { localStorage.setItem(RUTA_KEY, JSON.stringify(s)); } catch (e) {} };
+
+MODULES.ruta = async el => {
+  const st = {fecha: today(), paso: "inicio", i: 0, hechos: {}, ...rutaLoad()};
+  if (st.fecha !== today()) Object.assign(st, {fecha: today(), paso: "inicio", i: 0, hechos: {}});
+  const stops = RUTA_DEF, done = Object.keys(st.hechos).length;
+  const go = (o) => { Object.assign(st, o); rutaSave(st); MODULES.ruta(el); };
+  const bar = `<div style="height:6px;border-radius:9px;background:var(--line,#ddd);overflow:hidden;margin:10px 0 16px"><div style="height:100%;width:${Math.round(done / stops.length * 100)}%;background:var(--accent,#0a6e8a);transition:width .3s"></div></div>`;
+  const head = `<p class="meta">${done} de ${stops.length} sitios · ${fmtDate(st.fecha)}</p>${bar}`;
+
+  if (st.paso === "inicio") {
+    el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Ruta para dejar el CV</h3>${head}
+      <p>Antes de salir:</p>
+      ${["15 copias de CV_Alvaro_Guevara_General_Verificado.pdf en una funda", "DNI (para la oficina de empleo)", "Ropa limpia y sencilla, móvil cargado y con sonido", "Salir entre las 10:00 y las 12:30"].map((x, k) =>
+        `<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" id="rp${k}" ${st["rp" + k] ? "checked" : ""}> ${esc(x)}</label>`).join("")}
+      <div class="actions"><button id="rgo">${done ? "Seguir la ruta" : "Empezar"}</button><button class="ghost" id="rguion">Qué decir</button>${done ? `<button class="ghost" id="rreset">Empezar de cero</button>` : ""}</div></div>`;
+    el.querySelectorAll("[id^=rp]").forEach(c => c.onchange = () => { st[c.id] = c.checked; rutaSave(st); });
+    el.querySelector("#rgo").onclick = () => go({paso: "parada"});
+    el.querySelector("#rguion").onclick = () => go({paso: "guion"});
+    const r = el.querySelector("#rreset"); if (r) r.onclick = () => go({i: 0, hechos: {}});
+    return;
+  }
+  if (st.paso === "guion") {
+    el.innerHTML = `<div class="card"><h3 style="margin:0 0 10px">Qué decir</h3>
+      <p class="meta">Al entrar</p><p>«Hola, buenos días. ¿Está el encargado o la persona que lleva el personal?»</p>
+      <p class="meta" style="margin-top:12px">Con el encargado (20 segundos)</p><p>«Soy Álvaro, vivo aquí en Cangas y estoy buscando trabajo. Tengo disponibilidad inmediata, de mañana, de tarde y fines de semana. No tengo experiencia en esto, pero aprendo rápido. Te dejo mi currículum. ¿Cuál es la mejor forma de seguir?»</p>
+      <p class="meta" style="margin-top:12px">Si no cogen gente</p><p>«Vale, gracias. ¿Te lo puedo dejar por si sale algo para Navidad?»</p>
+      <p class="meta" style="margin-top:12px">Si no está el encargado</p><p>Pregunta su nombre y a qué hora suele estar, y vuelve.</p>
+      <div class="actions"><button id="rback">Volver</button></div></div>`;
+    el.querySelector("#rback").onclick = () => go({paso: done ? "parada" : "inicio"});
+    return;
+  }
+  const pend = stops.map((s, k) => k).filter(k => !st.hechos[k]);
+  if (!pend.length) {
+    const res = stops.map((s, k) => `<li>${esc(s.n)}: <b>${esc((RUTA_RES.find(r => r[0] === st.hechos[k]) || [])[1] || "")}</b></li>`).join("");
+    el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Ruta terminada</h3>${head}<ul>${res}</ul>
+      <p class="meta">Todo está guardado en Candidaturas. Vuelve en 5–7 días a los que te dijeron «pásate».</p>
+      <div class="actions"><button data-go="empleo">Ver candidaturas</button><button class="ghost" id="rinicio">Inicio de la ruta</button></div></div>`;
+    el.querySelector("[data-go]").onclick = () => window.go("empleo");
+    el.querySelector("#rinicio").onclick = () => go({paso: "inicio"});
+    return;
+  }
+  const i = st.hechos[st.i] || st.i >= stops.length ? pend[0] : st.i, s = stops[i];
+  el.innerHTML = `<div class="card"><p class="meta" style="margin:0">Parada ${i + 1} de ${stops.length}</p>${bar}
+    <h3 style="margin:0 0 4px">${esc(s.n)}</h3><p class="meta" style="margin:0 0 10px">${esc(s.d)}</p><p>${esc(s.t)}</p>
+    <label class="meta" for="rcont" style="display:block;margin-top:12px">¿A quién se lo diste? (opcional)</label><input id="rcont" placeholder="Nombre del encargado">
+    <label class="meta" for="rnota" style="display:block;margin-top:8px">¿Qué te dijeron? (opcional)</label><input id="rnota" placeholder="Ej.: pásate el lunes">
+    <div class="actions" style="flex-wrap:wrap">${RUTA_RES.map(r => `<button ${r[0] === "dejado" ? "" : 'class="ghost"'} data-r="${r[0]}">${r[1]}</button>`).join("")}</div>
+    <div class="actions"><button class="ghost" id="rguion2">Qué decir</button><button class="ghost" id="rinicio2">Preparación</button></div></div>`;
+  el.querySelector("#rguion2").onclick = () => go({paso: "guion", i});
+  el.querySelector("#rinicio2").onclick = () => go({paso: "inicio", i});
+  el.querySelectorAll("[data-r]").forEach(b => b.onclick = async () => {
+    const r = RUTA_RES.find(x => x[0] === b.dataset.r), contacto = el.querySelector("#rcont").value.trim(), nota = el.querySelector("#rnota").value.trim();
+    b.disabled = true;
+    if (r[2] && s.cv !== false) {
+      try {
+        await DB.add("candidaturas", {empresa: s.n, puesto: "CV en persona", lugar: s.d, estado: r[2], via: "En persona",
+          fecha: today(), seguimiento: r[0] === "no" ? "" : addDays(today(), r[0] === "volver" ? 3 : 7), contacto, notas: [r[1], nota].filter(Boolean).join(" · ")});
+      } catch (e) { b.disabled = false; toast("No se ha podido guardar. Revisa que Makoy esté abierto y vuelve a pulsar."); return; }
+    }
+    st.hechos[i] = r[0]; toast(r[2] ? `${s.n}: guardado` : "Siguiente sitio");
+    go({i: i + 1});
+  });
+};
