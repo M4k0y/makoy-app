@@ -188,19 +188,24 @@ MODULES.qr = async el => {
 };
 
 /* --- ruta para dejar el CV en persona: flujo paso a paso; cada visita se guarda en candidaturas --- */
-const RUTA_KEY = "makoy-ruta-cv";
+const RUTA_KEY = "makoy-ruta-cv-v2";
+// h: franja recomendada (hora decimal). Tarde: supermercados primero, tiendas y bares al final.
 const RUTA_DEF = [
-  {n: "Oficina de Emprego de Cangas", d: "Avenida Lugo 37 · 886 120 680", t: "Pide el alta como demandante aquí (sigues en Alcalá) y pregunta por cursos de manipulador de alimentos y carretilla. Lleva el DNI.", cv: false},
-  {n: "Lidl Cangas", d: "Avenida de Bueu 53", t: "Di que ya tienes perfil en su web y que te interesa esta tienda porque vives cerca. Pregunta por refuerzo de Navidad."},
-  {n: "Froiz (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
-  {n: "Gadis (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
-  {n: "Eroski (centro)", d: "Búscalo en Maps", t: "Caja, reposición o Navidad."},
-  {n: "Alcampo Cangas", d: "Avenida Xosé María Castroviejo", t: "Caja y reposición. Pregunta si cogen gente para Navidad."},
-  {n: "Carrefour Express A Portela", d: "Estrada da Magdalena 59", t: "Abre de 7 a 23: entra en un momento sin cola."},
-  {n: "BricoCentro O Morrazo", d: "Polígono A Portela", t: "Les escribiste el 10/11. Di: «Os escribí hace unos días y quería traerlo en mano»."},
-  {n: "Cash Galicia", d: "Polígono A Portela", t: "Les escribiste el 10/11. Refuerza en mano."},
-  {n: "Lusomar", d: "Polígono A Portela", t: "Les escribiste el 10/11. Refuerza en mano."},
+  {n: "Lidl Cangas", d: "Avenida de Bueu 53", h: [17, 17.6], t: "La que más opciones tiene por los refuerzos de Navidad. Di que vives cerca y que puedes empezar ya."},
+  {n: "Alcampo Cangas", d: "Avenida Xosé María Castroviejo", h: [17.6, 18.1], t: "Caja y reposición. Pregunta si cogen gente para Navidad."},
+  {n: "Froiz (centro)", d: "Centro de Cangas", h: [18.1, 18.4], t: "Caja, reposición o almacén."},
+  {n: "Gadis (centro)", d: "Centro de Cangas", h: [18.4, 18.7], t: "Caja, reposición o almacén."},
+  {n: "Eroski (centro)", d: "Centro de Cangas", h: [18.7, 19], t: "Si es franquicia, pregunta por el dueño o el encargado."},
+  {n: "Tiendas del centro", d: "Ropa, calzado, bazares, droguerías", h: [19, 19.75], t: "En diciembre buscan refuerzos. Entra donde no haya cola. Suelen cerrar a las 20:00–20:30."},
+  {n: "Bares y cafeterías", d: "Centro y paseo", h: [19.75, 20.3], t: "Antes de las cenas. Pregunta por camarero o ayudante de cocina. Si hay jaleo, deja el CV y vete."},
+  {n: "Carrefour Express A Portela", d: "Estrada da Magdalena 59", h: [20.3, 22.5], t: "Abre de 7 a 23: entra en un momento sin cola."},
+  {n: "BricoCentro O Morrazo", d: "Polígono A Portela", h: [10, 12.5], t: "Mañana por la mañana. Les escribiste el 10/11: «Os escribí hace unos días y quería traerlo en mano»."},
+  {n: "Cash Galicia", d: "Polígono A Portela", h: [10, 12.5], t: "Mañana por la mañana. Les escribiste el 10/11. Refuerza en mano."},
+  {n: "Lusomar", d: "Polígono A Portela", h: [10, 12.5], t: "Mañana por la mañana. Les escribiste el 10/11. Refuerza en mano."},
+  {n: "Oficina de Emprego de Cangas", d: "Avenida Lugo 37 · 886 120 680", h: [9, 10], t: "Mañana a las 9:00. Date de alta en Cangas y pregunta por cursos gratis de manipulador de alimentos y carretilla. Lleva el DNI.", cv: false},
 ];
+const rutaHora = x => `${Math.floor(x)}:${String(Math.round(x % 1 * 60)).padStart(2, "0")}`;
+const rutaMapa = s => `https://maps.apple.com/?q=${encodeURIComponent(s.n + " " + (s.d.includes("·") ? s.d.split("·")[0] : s.d) + " Cangas")}`;
 const RUTA_RES = [
   ["dejado", "Dejé el CV", "Enviada"], ["volver", "Volver otro día", "Preparando"],
   ["no", "No cogen gente", "Rechazada"], ["salto", "Me lo salto", null],
@@ -217,9 +222,11 @@ MODULES.ruta = async el => {
   const head = `<p class="meta">${done} de ${stops.length} sitios · ${fmtDate(st.fecha)}</p>${bar}`;
 
   if (st.paso === "inicio") {
-    el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Ruta para dejar el CV</h3>${head}
+    const hh = new Date().getHours() + new Date().getMinutes() / 60, sig = stops.find((x, k) => !st.hechos[k] && hh < x.h[1]);
+    const ahora = hh >= 20.5 ? "Hoy ya está: inscríbete esta noche en las webs de Mercadona y Lidl y en ETT de Vigo." : sig ? `Ahora toca: <b>${esc(sig.n)}</b> (${rutaHora(sig.h[0])}–${rutaHora(sig.h[1])})` : "";
+    el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Ruta para dejar el CV</h3>${head}${ahora ? `<p style="background:#0a6e8a;color:#fff;font-size:1.05rem;border-radius:12px;padding:12px">${ahora}</p>` : ""}
       <p>Antes de salir:</p>
-      ${["15 copias de CV_Alvaro_Guevara_General_Verificado.pdf en una funda", "DNI (para la oficina de empleo)", "Ropa limpia y sencilla, móvil cargado y con sonido", "Salir entre las 10:00 y las 12:30"].map((x, k) =>
+      ${["15 copias de CV_Alvaro_Guevara_Supermercado_2026-11-27.pdf en una funda (sin impresora: copistería del centro, cierran ~20:00)", "DNI, boli y móvil cargado con sonido (coge los números desconocidos)", "Ropa limpia y sencilla, sin gorra ni cascos", "Repasa «Qué decir» dos veces en voz alta"].map((x, k) =>
         `<label style="display:flex;gap:10px;align-items:center;margin:8px 0"><input type="checkbox" id="rp${k}" ${st["rp" + k] ? "checked" : ""}> ${esc(x)}</label>`).join("")}
       <div class="actions"><button id="rgo">${done ? "Seguir la ruta" : "Empezar"}</button><button class="ghost" id="rguion">Qué decir</button>${done ? `<button class="ghost" id="rreset">Empezar de cero</button>` : ""}</div></div>`;
     el.querySelectorAll("[id^=rp]").forEach(c => c.onchange = () => { st[c.id] = c.checked; rutaSave(st); });
@@ -230,10 +237,18 @@ MODULES.ruta = async el => {
   }
   if (st.paso === "guion") {
     el.innerHTML = `<div class="card"><h3 style="margin:0 0 10px">Qué decir</h3>
-      <p class="meta">Al entrar</p><p>«Hola, buenos días. ¿Está el encargado o la persona que lleva el personal?»</p>
-      <p class="meta" style="margin-top:12px">Con el encargado (20 segundos)</p><p>«Soy Álvaro, vivo aquí en Cangas y estoy buscando trabajo. Tengo disponibilidad inmediata, de mañana, de tarde y fines de semana. No tengo experiencia en esto, pero aprendo rápido. Te dejo mi currículum. ¿Cuál es la mejor forma de seguir?»</p>
-      <p class="meta" style="margin-top:12px">Si no cogen gente</p><p>«Vale, gracias. ¿Te lo puedo dejar por si sale algo para Navidad?»</p>
-      <p class="meta" style="margin-top:12px">Si no está el encargado</p><p>Pregunta su nombre y a qué hora suele estar, y vuelve.</p>
+      <p class="meta">1 · Al entrar</p><p>«Hola, buenas. ¿Está el encargado o quien lleva el personal?»</p>
+      <p class="meta" style="margin-top:12px">2 · Con el encargado (20 segundos)</p><p>«Soy Álvaro, tengo 18 años y vivo aquí en Cangas. Busco trabajo para empezar ya: disponibilidad total, mañanas, tardes y fines de semana. No tengo experiencia en tienda, pero aprendo rápido y vivo a cinco minutos. Te dejo mi currículum.»</p>
+      <p class="meta" style="margin-top:12px">3 · Para cerrar</p><p>«¿Cuándo puedo pasarme o llamaros para saber algo?» Y pregunta su nombre.</p>
+      <h3 style="margin:18px 0 6px">Si te dicen…</h3>
+      ${[["No estamos cogiendo", "«Vale, gracias. ¿Te lo puedo dejar por si sale algo para Navidad o para cubrir a alguien?»"],
+        ["El encargado no está", "«¿Cómo se llama y a qué hora suele estar?» Apúntalo y vuelve tú."],
+        ["Échalo por la web", "«Perfecto, lo hago hoy. ¿Me dices tu nombre para decir que hablé contigo?» Apunta la web y pásasela a Claude."],
+        ["¿Tienes experiencia?", "«En tienda no, pero tengo el grado medio de sonido y he organizado eventos con mucha gente: estoy acostumbrado a trabajar rápido y de cara al público.»"],
+        ["¿Vienes a hacer una prueba?", "«Sí, cuando me digáis.» Ese es tu sitio: ve sin falta y puntual."],
+        ["¿Tienes coche o carnet?", "«No, pero vivo aquí al lado y vengo andando.»"],
+        ["¿Cuánto te quedarías?", "«Busco algo estable; si es solo Navidad, también me vale.»"]].map(([q, r]) => `<p class="meta" style="margin:10px 0 0">«${q}»</p><p style="margin:2px 0">${r}</p>`).join("")}
+      <p class="meta" style="margin-top:12px">Sonríe, mira a los ojos y sé breve. Nunca en caja con cola.</p>
       <div class="actions"><button id="rback">Volver</button></div></div>`;
     el.querySelector("#rback").onclick = () => go({paso: done ? "parada" : "inicio"});
     return;
@@ -250,7 +265,8 @@ MODULES.ruta = async el => {
   }
   const i = st.hechos[st.i] || st.i >= stops.length ? pend[0] : st.i, s = stops[i];
   el.innerHTML = `<div class="card"><p class="meta" style="margin:0">Parada ${i + 1} de ${stops.length}</p>${bar}
-    <h3 style="margin:0 0 4px">${esc(s.n)}</h3><p class="meta" style="margin:0 0 10px">${esc(s.d)}</p><p>${esc(s.t)}</p>
+    <h3 style="margin:0 0 4px">${esc(s.n)}</h3><p class="meta" style="margin:0 0 10px">${rutaHora(s.h[0])}–${rutaHora(s.h[1])} · ${esc(s.d)}</p><p>${esc(s.t)}</p>
+    <div class="actions"><a class="ghost" style="text-decoration:none;padding:8px 12px;border-radius:10px;background:var(--line,#eee);color:inherit" target="_blank" href="${rutaMapa(s)}">Cómo llegar</a></div>
     <label class="meta" for="rcont" style="display:block;margin-top:12px">¿A quién se lo diste? (opcional)</label><input id="rcont" placeholder="Nombre del encargado">
     <label class="meta" for="rnota" style="display:block;margin-top:8px">¿Qué te dijeron? (opcional)</label><input id="rnota" placeholder="Ej.: pásate el lunes">
     <div class="actions" style="flex-wrap:wrap">${RUTA_RES.map(r => `<button ${r[0] === "dejado" ? "" : 'class="ghost"'} data-r="${r[0]}">${r[1]}</button>`).join("")}</div>

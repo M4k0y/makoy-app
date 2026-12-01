@@ -787,6 +787,8 @@ import familia
 familia.register(app)
 import sede
 sede.register(app, lan_ip, tailscale_ip)
+import apps_sueltas
+apps_sueltas.register(app)
 import demos
 demos.register(app)
 import cuentas  # noqa: E402  cuentas con PIN para entrar desde cualquier dispositivo
@@ -1037,6 +1039,11 @@ def touch_icon():
 @app.get("/icon.png")
 def icon():
     return FileResponse(ROOT / "icon.png", media_type="image/png")
+
+
+@app.get("/ruta")
+def ruta_cv():
+    return FileResponse(ROOT / "ruta-cv-cangas.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/")

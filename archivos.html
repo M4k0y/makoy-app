@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#11171b">
+  <title>Archivos</title>
+  <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
+  <script type="module" src="/app/assets/archivos_app.js"></script>
+</head>
+<body class="files">
+  <main>
+    <header>
+      <h1>Archivos</h1>
+      <p id="disk" class="muted">Consultando el disco EXT…</p>
+    </header>
+    <nav aria-label="Secciones de archivos" id="navigation">
+      <button data-view="ext" aria-pressed="true">EXT</button>
+      <button data-view="bandeja" aria-pressed="false">Bandeja</button>
+      <button data-view="mac" aria-pressed="false">Archivos del Mac</button>
+      <button data-view="org" aria-pressed="false">Organizar</button>
+      <button data-view="descargas" aria-pressed="false">Descargas</button>
+    </nav>
+    <div class="bar">
+      <p id="notice" role="status" class="grow"></p>
+      <button id="refresh" type="button">Actualizar</button>
+    </div>
+    <section id="browser" class="panel section" aria-label="Explorador">
+      <form class="bar" id="search">
+        <input class="grow" name="query" type="search" minlength="2" required aria-label="Buscar en la carpeta actual" placeholder="Buscar en esta carpeta">
+        <button>Buscar</button>
+      </form>
+      <div id="crumb" class="crumb" aria-label="Ruta actual"></div>
+      <div id="file-actions"></div>
+      <div id="listing"><p class="muted">Cargando archivos…</p></div>
+    </section>
+    <section id="tray" class="panel section" aria-label="Bandeja" hidden>
+      <h2>Bandeja</h2>
+      <form id="transfer" class="bar">
+        <input class="grow" name="path" required aria-label="Ruta del archivo en el Mac" placeholder="~/Downloads/archivo">
+        <button>Mover a Bandeja</button>
+      </form>
+      <div id="tray-list"></div>
+    </section>
+    <section id="organizer" class="panel section" aria-label="Organizador" hidden>
+      <div class="bar">
+        <h2 class="grow">Organizador</h2>
+        <label>Disco <select id="target"><option value="mac">Mac</option><option value="ext">EXT</option></select></label>
+      </div>
+      <div id="org-results"></div>
+    </section>
+    <section id="downloads" class="panel section" aria-label="Descargas" hidden>
+      <h2>Descargas</h2>
+      <form id="download-form">
+        <label for="links">Un enlace por línea</label>
+        <textarea id="links" name="links" required rows="3"></textarea>
+        <button class="primary">Añadir descargas</button>
+      </form>
+      <div id="download-list"></div>
+    </section>
+    <section id="transfers" class="panel section" aria-label="Traslados a Bandeja" hidden>
+      <h2>Traslados a Bandeja</h2>
+      <div id="transfer-list"></div>
+    </section>
+    <dialog id="dialog" aria-labelledby="dialog-title">
+      <h2 id="dialog-title"></h2>
+      <div id="dialog-body"></div>
+      <p id="dialog-error" class="error" role="alert"></p>
+      <button id="dialog-close" type="button">Cerrar</button>
+    </dialog>
+  </main>
+</body>
+</html>
