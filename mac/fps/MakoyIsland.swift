@@ -118,7 +118,65 @@ func rutaDmhost() -> String? {
     return nil
 }
 
+/// FPS de Minecraft contando los fotogramas de su ventana (ScreenCaptureKit, miniatura de 64x36: coste mínimo).
+final class MedidorFPS: NSObject, SCStreamOutput {
+    static let shared = MedidorFPS()
+    private var stream: SCStream?
+    private var cuenta = 0, desde = Date(), arrancando = false
+    private(set) var fps: Int?
+    func iniciar() {
+        guard stream == nil, !arrancando else { return }
+        // sin permiso no se vuelve a pedir: así no sale el aviso en bucle (se concede a mano en Ajustes)
+        if !CGPreflightScreenCaptureAccess() {
+            if !UserDefaults.standard.bool(forKey: "pidioPantalla") { UserDefaults.standard.set(true, forKey: "pidioPantalla"); CGRequestScreenCaptureAccess() }
+            return
+        }
+        arrancando = true
+        SCShareableContent.getWithCompletionHandler { [self] cont, _ in
+            defer { arrancando = false }
+            guard let w = cont?.windows.filter({ $0.isOnScreen && ($0.owningApplication?.applicationName.lowercased().contains("java") ?? false) })
+                    .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { return }
+            let c = SCStreamConfiguration(); c.width = 64; c.height = 36; c.minimumFrameInterval = CMTime(value: 1, timescale: 240)
+            c.queueDepth = 3; c.showsCursor = false
+            let st = SCStream(filter: SCContentFilter(desktopIndependentWindow: w), configuration: c, delegate: nil)
+            try? st.addStreamOutput(self, type: .screen, sampleHandlerQueue: DispatchQueue(label: "makoy.fps"))
+            st.startCapture { e in if e == nil { self.stream = st; self.cuenta = 0; self.desde = Date() } }
+        }
+    }
+    func parar() { stream?.stopCapture { _ in }; stream = nil; fps = nil; cuenta = 0 }
+    func stream(_ s: SCStream, didOutputSampleBuffer b: CMSampleBuffer, of t: SCStreamOutputType) {
+        guard t == .screen, let a = CMSampleBufferGetSampleAttachmentsArray(b, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
+              let st = a.first?[.status] as? Int, st == SCFrameStatus.complete.rawValue else { return }
+        cuenta += 1
+        let dt = Date().timeIntervalSince(desde)
+        if dt >= 1 { fps = Int((Double(cuenta) / dt).rounded()); cuenta = 0; desde = Date() }
+    }
+}
+
+func minecraftAbierto() -> Bool {
+    // java hijo de Prism (el servidor de Makoy Launcher no cuenta)
+    let n = proc_listallpids(nil, 0)
+    guard n > 0 else { return false }
+    var pids = [pid_t](repeating: 0, count: Int(n) + 32)
+    let m = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+    var buf = [CChar](repeating: 0, count: 4096)
+    for p in pids.prefix(Int(max(m, 0))) where p > 0 {
+        guard proc_pidpath(p, &buf, 4096) > 0, String(cString: buf).hasSuffix("/bin/java") else { continue }
+        var info = proc_bsdinfo()
+        guard proc_pidinfo(p, PROC_PIDTBSDINFO, 0, &info, Int32(MemoryLayout<proc_bsdinfo>.size)) > 0,
+              proc_pidpath(pid_t(info.pbi_ppid), &buf, 4096) > 0, String(cString: buf).lowercased().contains("prismlauncher") else { continue }
+        return true
+    }
+    return false
+}
+
 func juegoAbierto() -> Juego? {
+    if rutaDmhost() == nil, minecraftAbierto() {
+        let app = home.appendingPathComponent("Applications/Makoy Launcher.app").path
+        MedidorFPS.shared.iniciar()
+        return Juego(app: app, tid: nil, fps: MedidorFPS.shared.fps, verFPS: MedidorFPS.shared.fps != nil)
+    }
+    if MedidorFPS.shared.fps != nil || true { MedidorFPS.shared.parar() }
     // sin lanzar `ps`: se recorren los procesos con libproc (mucho más barato)
     guard let l = rutaDmhost(), let r = l.range(of: ".app/Contents/MacOS/dmhost") else { return nil }
     let app = String(l[..<r.lowerBound]) + ".app"
@@ -322,8 +380,9 @@ final class Isla: ObservableObject {
     }
 
     // compacta: qué se ve a cada lado
-    var izq: CGFloat { juego != nil || flActivo || grabando ? 30 : (cancion?.sonando == true ? 28 : 0) }
+    var izq: CGFloat { juego != nil && (juego?.verFPS == false) ? 28 : juego != nil || flActivo || grabando ? 30 : (cancion?.sonando == true ? 28 : 0) }
     var der: CGFloat {
+        if let j = juego, !j.verFPS { return 28 }
         if let j = juego { return j.verFPS && j.fps != nil ? (j.fps! >= 100 ? 34 : 28) : 0 }
         if flActivo || grabando { return 30 }  // mismo ancho a los dos lados: si no, la isla se descentra y el notch tapa el icono
         return cancion?.sonando == true ? 28 : 0
@@ -573,7 +632,9 @@ struct Vista: View {
             Color.clear.frame(width: notchW + 12)
             HStack(spacing: 0) {
                 if let j = isla.juego {
-                    if j.verFPS, let f = j.fps {
+                    if !j.verFPS {
+                        Text("FPS").font(.system(size: 9, weight: .bold, design: .rounded)).opacity(0.35).padding(.leading, 4)
+                    } else if let f = j.fps {
                         Text("\(f)").font(.system(size: 13, weight: .heavy, design: .rounded)).monospacedDigit()
                             .foregroundColor(f >= 28 ? .white : f >= 20 ? .yellow : .red)
                     }
