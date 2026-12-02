@@ -42,7 +42,7 @@ async function palette() {
   const extra = Promise.all([
     window.ME?.role !== "friend" ? fetch("/api/library").then(r => r.json()).then(d => d.items.map(i => ({t: i.meta?.title || i.folder, sub: `Tema · ${i.analysis?.bpm ?? "?"} BPM · ${i.analysis?.key_short ?? ""}`, ic: ICONS.musica, run: () => { go("dl"); setTimeout(() => openItem(i.folder), 300); }}))).catch(() => []) : [],
     fetch("/api/estudio/projects?scope=all").then(r => r.ok ? r.json() : []).then(ps => ps.map(p => ({t: p.title, sub: `${p.tipo} · ${p.owner_name}`, ic: ICONS.estudio, run: () => { const tab = p.mine ? "estmine" : "estgroup"; go(tab); setTimeout(() => { const el = $("#tab-" + tab); el.dataset.open = p.id; esProject(el, p.id); }, 300); }}))).catch(() => []),
-    window.ME?.role !== "friend" ? DB.list("clientes").then(cs => cs.map(c => ({t: c.nombre, sub: `Cliente · ${c.estado || ""}`, ic: ICONS.inicio, run: () => { location.href = "/sede#negocio/clientes"; }}))).catch(() => []) : [],
+    window.ME?.role !== "friend" ? DB.list("clientes").then(cs => cs.map(c => ({t: c.nombre, sub: `Cliente · ${c.estado || ""}`, ic: ICONS.inicio, run: () => { location.href = "/app/caja#clientes"; }}))).catch(() => []) : [],
   ]).then(a => items.push(...a.flat()));
   let sel = 0, shown = [], cargando = true;
   const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");

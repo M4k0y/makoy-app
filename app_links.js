@@ -2,7 +2,7 @@
   const bar = document.querySelector("#app-links");
   if (!bar) return;
 
-  const links = [["Makoy", "/"], ["Sede", "/sede"], ["Arena", "/app/juegos"], ["Bóveda", "/app/archivos"]];
+  const links = [["Makoy", "/"], ["Sede", "/sede"], ["Arena", "/app/juegos"], ["Bóveda", "/app/archivos"], ["Caja", "/app/caja"]];
   if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname) && /Macintosh/.test(navigator.userAgent)) {
     links.push(["Dev Hub", "devhub://"]);
   }

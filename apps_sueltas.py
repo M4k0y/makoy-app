@@ -11,13 +11,19 @@ from mac import _admin
 ROOT = Path(__file__).resolve().parent
 HEADERS = {"Cache-Control": "private, no-cache"}
 ASSETS = {
+    "biz.css": "text/css",
+    "caja.css": "text/css",
+    "caja_app.js": "text/javascript",
+    "caja_negocio.js": "text/javascript",
+    "sede_empleo.js": "text/javascript",
     "apps_sueltas.css": "text/css",
     "apps_sueltas.js": "text/javascript",
     "juegos_app.js": "text/javascript",
     "boveda_sistema.js": "text/javascript",
     "archivos_app.js": "text/javascript",
 }
-BRANDS = {"juegos": ("ARENA", "arena"), "archivos": ("BÓVEDA", "boveda")}
+BRANDS = {"juegos": ("ARENA", "arena"), "archivos": ("BÓVEDA", "boveda"), "caja": ("CAJA", "caja")}
+ADMIN_PAGES = {f"/app/{section}" for section in BRANDS}
 ICONS = {f"{icon}-{size}.png" for _, icon in BRANDS.values() for size in (180, 512)}
 
 
@@ -97,6 +103,11 @@ def register(app):
     def archivos(request: Request):
         _admin(request)
         return FileResponse(ROOT / "archivos.html", headers=HEADERS)
+
+    @app.get("/app/caja", include_in_schema=False)
+    def caja(request: Request):
+        _admin(request)
+        return FileResponse(ROOT / "caja.html", headers=HEADERS)
 
     @app.get("/app/assets/{name}", include_in_schema=False)
     def asset(name: str, request: Request):

@@ -40,7 +40,7 @@ MODULES.inicio = async el => {
     fetch("/api/library").then(r => r.json()), DB.list("clientes"), DB.list("candidaturas"), DB.list("lanzamientos"),
     DB.list("gastos"), DB.list("peso"), settings()]);
   const agenda = [];
-  cli.filter(c => c.proxima && !["Cliente", "Descartado"].includes(c.estado)).forEach(c => agenda.push({d: c.proxima, t: `${c.nombre}: ${c.siguiente || "seguimiento"}`, tab: "clientes", tag: "Cliente"}));
+  cli.filter(c => c.proxima && !["Cliente", "Pagado", "En pausa", "Descartado"].includes(c.estado)).forEach(c => agenda.push({d: c.proxima, t: `${c.nombre}: ${c.siguiente || "seguimiento"}`, tab: "clientes", tag: "Cliente"}));
   cand.filter(c => c.seguimiento && ["Enviada", "Entrevista"].includes(c.estado)).forEach(c => agenda.push({d: c.seguimiento, t: `${c.empresa}: volver a escribir`, tab: "empleo", tag: "Empleo"}));
   rel.forEach(r => (r.tareas || []).filter(t => !t.hecha).forEach(t => agenda.push({d: addDays(r.fecha, t.dias), t: `${r.titulo}: ${t.t}`, tab: "rel", tag: "Lanzamiento"})));
   const allSoon = agenda.filter(a => daysTo(a.d) <= 7).sort((a, b) => a.d.localeCompare(b.d));
@@ -86,13 +86,14 @@ MODULES.inicio = async el => {
     <div class="card"><h3 style="margin:0 0 8px">Negocio y empleo</h3>
       <div class="kpi"><div><small>Clientes activos</small><strong>${cli.filter(c => !["Descartado"].includes(c.estado)).length}</strong></div>
       <div><small>Candidaturas abiertas</small><strong>${cand.filter(c => ["Enviada", "Entrevista"].includes(c.estado)).length}</strong></div></div>
-      <div class="actions"><a class="ghost" href="/sede#negocio/clientes">Clientes</a><a class="ghost" href="/sede#negocio/empleo">Candidaturas</a><a class="ghost" href="/sede#negocio/presu">Presupuesto</a></div>
+      <div class="actions"><a class="ghost" href="/app/caja#clientes">Clientes</a><a class="ghost" href="/sede#empleo/candidaturas">Candidaturas</a><a class="ghost" href="/app/caja#presu">Presupuesto</a></div>
     </div>
     <div class="card"><h3 style="margin:0 0 8px">iCloud de Makoy</h3><div id="nubeBox" class="meta">Calculando…</div></div>
   </div>`;
   homeMusica(el);
   const openTab = tab => {
-    if (tab === "clientes" || tab === "empleo") location.href = "/sede#negocio/" + tab;
+    if (tab === "clientes") location.href = "/app/caja#clientes";
+    else if (tab === "empleo") location.href = "/sede#empleo/candidaturas";
     else go(tab);
   };
   const bindGo = () => el.querySelectorAll("[data-go]").forEach(b => {
@@ -206,8 +207,8 @@ const QUICK = [
   ["pesa", "Apuntar entreno", () => formModal("Apuntar entreno", [{k: "fecha", label: "Fecha", type: "date", def: today()},
     {k: "tipo", label: "Tipo", type: "select", options: ["Empuje (pecho, hombro, tríceps)", "Tirón (espalda, bíceps)", "Pierna", "Cuerpo completo", "Cardio", "Otro"]},
     {k: "notas", label: "Notas", type: "textarea"}], {}, async o => { await DB.add("entrenos", o); toast("Entreno apuntado"); refresh(); })],
-  ["euro", "Clientes", () => { location.href = "/sede#negocio/clientes"; }],
-  ["euro", "Candidaturas", () => { location.href = "/sede#negocio/empleo"; }],
+  ["euro", "Clientes", () => { location.href = "/app/caja#clientes"; }],
+  ["euro", "Candidaturas", () => { location.href = "/sede#empleo/candidaturas"; }],
   ["enlace", "Bajar tema de YouTube", () => { go("dl"); setTimeout(() => $("#url")?.focus(), 350); }],
 ];
 function refresh() { const t = localStorage.getItem("tab2") || "inicio"; if (MODULES[t]) MODULES[t]($("#tab-" + t)); }

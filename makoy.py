@@ -28,6 +28,7 @@ for d in (DATA, CONTENT):
 
 COLLECTIONS = {"ajustes", "gastos", "menu", "precios", "peso", "entrenos", "clientes", "servicios",
                "presupuestos", "candidaturas", "lanzamientos", "notas"}
+COLECCIONES_CAJA = {"caja_movimientos", "caja_objetivos", "caja_emergencia_20261205"}
 _lock = threading.Lock()
 NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FONT = "/System/Library/Fonts/Helvetica.ttc"
@@ -38,9 +39,14 @@ def note_name(m):
     return f"{NOTE[m % 12]}{m // 12 - 1}"
 
 
-def _file(c):
+def _coleccion_publicada(c):
     if c not in COLLECTIONS:
         raise HTTPException(404, "Colección desconocida")
+
+
+def _file(c):
+    if c not in COLECCIONES_CAJA:
+        _coleccion_publicada(c)
     return DATA / f"{c}.json"
 
 
@@ -100,10 +106,12 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
     # ------------------------------------------------------------ base de datos genérica
     @app.get("/api/db/{c}")
     def db_list(c: str):
+        _coleccion_publicada(c)
         return db_read(c)
 
     @app.post("/api/db/{c}")
     def db_add(c: str, item: dict):
+        _coleccion_publicada(c)
         with _lock:
             items = db_read(c)
             item = {**item, "id": item.get("id") or uuid.uuid4().hex[:10], "creado": datetime.now().isoformat(timespec="seconds")}
@@ -116,6 +124,7 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
 
     @app.put("/api/db/{c}/{iid}")
     def db_update(c: str, iid: str, item: dict):
+        _coleccion_publicada(c)
         with _lock:
             items = db_read(c)
             for k, i in enumerate(items):
@@ -127,6 +136,7 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
 
     @app.delete("/api/db/{c}/{iid}")
     def db_delete(c: str, iid: str):
+        _coleccion_publicada(c)
         with _lock:
             items = db_read(c)
             db_write(c, [i for i in items if i.get("id") != iid])

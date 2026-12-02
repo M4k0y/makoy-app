@@ -263,7 +263,7 @@ async def _guard_request(request: Request, call_next):
         return HTMLResponse("Solo desde el Mac", 403)
     if secrets.compare_digest(request.cookies.get("makoy_key", ""), key):
         return await call_next(request)
-    if path in ("/app/juegos", "/app/archivos") and request.method in ("GET", "POST"):
+    if path in apps_sueltas.ADMIN_PAGES and request.method in ("GET", "POST"):
         return await apps_sueltas.admin_access(request, key, _https(request))
     if path == "/":
         return RedirectResponse("/entrar")
@@ -285,6 +285,7 @@ MOBILE_APPS = {
     "sede": ("Sede", "/sede"),
     "arena": ("Arena", "/app/juegos"),
     "boveda": ("Bóveda", "/app/archivos"),
+    "caja": ("Caja", "/app/caja"),
     "actividad": ("Actividad", "/actividad"),
     "demos": ("Demos", "/demos"),
 }
@@ -865,6 +866,8 @@ import sede
 sede.register(app, lan_ip, tailscale_ip)
 import apps_sueltas
 apps_sueltas.register(app)
+import caja
+caja.register(app, sede.VAULT)
 import demos
 demos.register(app)
 import actividad

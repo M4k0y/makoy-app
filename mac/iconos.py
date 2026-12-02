@@ -3,9 +3,6 @@
 Uso: ~/Makoy/.venv/bin/python mac/iconos.py   → mac/<App>.icns + static/iconos/<app>-180.png / -512.png (PWA iPhone)
 """
 import math
-import os
-import subprocess
-import tempfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -77,6 +74,14 @@ def boveda(d):  # cámara acorazada: aro y cerrojo
     barra(d, 512, 420, 604)
 
 
+def caja(d):  # euro
+    curva = [k(530 + 155 * math.cos(math.radians(a)), 512 + 178 * math.sin(math.radians(a)))
+             for a in range(55, 306, 5)]
+    linea(d, curva, B)
+    linea(d, [k(322, 465), k(568, 465)], B)
+    linea(d, [k(322, 555), k(548, 555)], B)
+
+
 def despierto(d):  # sol
     d.ellipse(k(412, 412, 612, 612), fill=BLANCO)
     for a in range(0, 360, 45):
@@ -93,26 +98,22 @@ def dormir(d):  # luna
 
 
 APPS = {"Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
-        "Boveda": boveda, "Despierto": despierto, "Dormir": dormir}
+        "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir}
 
 
-def main():
+def main(nombres=APPS):
     pwa = AQUI.parent / "static/iconos"
     pwa.mkdir(parents=True, exist_ok=True)
-    for nombre, dib in APPS.items():
+    for nombre in nombres:
+        dib = APPS[nombre]
         im, mask = base()
         capa = Image.new("RGBA", (S, S), (0, 0, 0, 0))
         dib(ImageDraw.Draw(capa))
         im.alpha_composite(capa)
         im = im.resize((1024, 1024), Image.LANCZOS)
         im.save(AQUI / f"{nombre}.png")
-        t = tempfile.mkdtemp()
-        ic = Path(t) / f"{nombre}.iconset"
-        os.mkdir(ic)
-        for s in (16, 32, 128, 256, 512):
-            im.resize((s, s), Image.LANCZOS).save(ic / f"icon_{s}x{s}.png")
-            im.resize((s * 2, s * 2), Image.LANCZOS).save(ic / f"icon_{s}x{s}@2x.png")
-        subprocess.run(["iconutil", "-c", "icns", str(ic), "-o", str(AQUI / f"{nombre}.icns")], check=True)
+        tamanos = [im.resize((n, n), Image.LANCZOS) for n in (32, 64, 128, 256, 512, 1024)]
+        im.save(AQUI / f"{nombre}.icns", append_images=tamanos)
         # iPhone: icono a sangre (iOS redondea solo), fondo negro sin transparencia
         lleno = Image.new("RGB", (1024, 1024), (14, 14, 16))
         lleno.paste(im.crop((100, 100, 924, 924)).resize((1024, 1024), Image.LANCZOS), (0, 0),

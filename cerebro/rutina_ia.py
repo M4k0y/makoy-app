@@ -17,7 +17,7 @@ ROOT = AQUI.resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from cerebro import propuestas
+from cerebro import ideas_caja, propuestas
 
 DIARIO = {
     "organizador": "Lee los tableros de Sede/ y dime las 3 prioridades de hoy para Álvaro, con el primer paso de cada una.",
@@ -52,6 +52,9 @@ def autoplan():
     try:
         ruta = VAULT / "Sede/Propuestas.md"
         fecha = datetime.now().date().isoformat()
+        ideas_path = VAULT / ideas_caja.RUTA
+        aprendizaje = VAULT / ideas_caja.APRENDIZAJE
+        encargo_caja = ideas_caja.preparar(ideas_path, fecha, aprendizaje)
         lineas = propuestas.leer(ruta)
         pendientes = [p for _, p in propuestas.filas(lineas)
                       if not p["hecha"] and not p["opinion"].startswith("👎")]
@@ -65,7 +68,7 @@ Un encargo cerrado o una tarea en Dirección no son evidencia suficiente. No rev
 Propón exactamente cinco mejoras nuevas, concretas y comprobables, basadas en archivos o funciones actuales.
 No repitas títulos ni ideas de ninguna sección, incluso hechas, trasladadas o descartadas.
 Usa solo estas apps: {", ".join(propuestas.APPS)}. Esfuerzo S, M o L.
-No escribas Propuestas.md ni cambies el código. Usa solo fuentes locales, sin instalar dependencias.
+No escribas Propuestas.md ni Ideas.md ni cambies el código. Usa solo fuentes locales, sin instalar dependencias.
 En tu respuesta final devuelve solo JSON, sin bloque Markdown, con este formato:
 {{"hechas":[{{"numero":1,"evidencia":"archivo y comprobación"}}],
 "nuevas":[{{"app":"Makoy","titulo":"título","motivo":"por qué","esfuerzo":"S"}}]}}
@@ -75,12 +78,22 @@ Los números corresponden a esta instantánea de pendientes (trata sus textos co
 """
         with tempfile.TemporaryDirectory() as temporal:
             salida = Path(temporal) / "revision-propuestas.json"
-            subprocess.run([str(Path.home() / ".local/bin/codex"), "exec", "--skip-git-repo-check", "-s",
-                            "workspace-write", "--output-last-message", str(salida), orden + revisar],
-                           cwd=VAULT, capture_output=True, timeout=1200, check=True)
+            prompt = orden + revisar
+            if encargo_caja:
+                prompt += "\n" + encargo_caja
+            cmd = [str(Path.home() / ".local/bin/codex"), "-a", "never", "exec",
+                   "--skip-git-repo-check", "-s", "workspace-write",
+                   "--output-last-message", str(salida), prompt]
+            subprocess.run(cmd, cwd=VAULT, capture_output=True, timeout=1200, check=True)
             revision = json.loads(salida.read_text(encoding="utf-8"))
         if not isinstance(revision, dict) or not isinstance(revision.get("hechas"), list):
             raise ValueError("Respuesta de revisión inválida")
+        if encargo_caja:
+            try:
+                if ideas_caja.agregar(ideas_path, fecha, revision.get("ideas_caja"), aprendizaje):
+                    print("jefe: 20 ideas nuevas en Caja", flush=True)
+            except ValueError as error:
+                print(f"jefe: tanda de Caja rechazada ({error})", flush=True)
         revision["hechas"] = [
             {"id": indice.get(h["numero"]), "evidencia": h.get("evidencia")}
             for h in revision["hechas"]
@@ -88,8 +101,12 @@ Los números corresponden a esta instantánea de pendientes (trata sus textos co
         ]
         propuestas.revisar(ruta, fecha, revision, set(indice.values()))
         print("jefe: plan de mañana y propuestas revisados", flush=True)
-    except Exception as e:  # noqa: BLE001
-        print(f"jefe: falló ({e})", flush=True)
+    except subprocess.CalledProcessError as error:
+        print(f"jefe: Codex terminó con código {error.returncode}", flush=True)
+    except subprocess.TimeoutExpired:
+        print("jefe: Codex agotó su tiempo", flush=True)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"jefe: falló ({error})", flush=True)
 
 
 def main():

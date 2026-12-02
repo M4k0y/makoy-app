@@ -216,22 +216,18 @@ final class Corp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         scroll.documentView = field
         let worker = NSPopUpButton()
         worker.addItems(withTitles: workers)
-        let motor = NSPopUpButton()
-        motor.addItems(withTitles: ["Claude Code", "Codex"])
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 380, height: workers.isEmpty ? 110 : 150))
         container.addSubview(scroll)
         if !workers.isEmpty {
             worker.frame = NSRect(x: 0, y: 116, width: 220, height: 28)
-            motor.frame = NSRect(x: 226, y: 116, width: 154, height: 28)
             container.addSubview(worker)
-            container.addSubview(motor)
         }
         alert.accessoryView = container
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         let text = field.string.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
-        return (text, worker.titleOfSelectedItem ?? "", motor.indexOfSelectedItem == 1 ? "codex" : "claude")
+        return (text, worker.titleOfSelectedItem ?? "", "codex")
     }
 
     private func capture() {

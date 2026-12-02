@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CAJA">
+  <title>CAJA · Makoy Corp</title>
+  <link rel="manifest" href="/app/caja/manifest.json" crossorigin="use-credentials">
+  <link rel="icon" href="/static/iconos/caja-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/caja-180.png">
+  <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
+  <link rel="stylesheet" href="/app/assets/biz.css">
+  <link rel="stylesheet" href="/app/assets/caja.css">
+  <script defer src="/ui_comun.js"></script>
+  <script defer src="/biz.js"></script>
+  <script defer src="/app/assets/caja_negocio.js"></script>
+  <script defer src="/app/assets/caja_app.js"></script>
+  <script defer src="/enlaces.js"></script>
+</head>
+<body class="caja">
+  <main>
+    <header class="masthead">
+      <img class="brand-icon" src="/static/iconos/caja-180.png" width="72" height="72" alt="">
+      <div><p class="brand">Makoy Corp</p><h1>Caja</h1></div>
+      <button id="refresh" type="button">Actualizar</button>
+    </header>
+    <nav id="caja-nav" class="bar" aria-label="Secciones de Caja">
+      <a class="button" href="#hoy" aria-keyshortcuts="Alt+1">Hoy</a>
+      <a class="button" href="#ideas" aria-keyshortcuts="Alt+2">Ideas</a>
+      <a class="button" href="#clientes" aria-keyshortcuts="Alt+3">Clientes</a>
+      <a class="button" href="#mensajes" aria-keyshortcuts="Alt+4">Mensajes</a>
+      <a class="button" href="#estadisticas" aria-keyshortcuts="Alt+5">Estadísticas</a>
+      <a class="button" href="#presu">Presupuestos</a>
+      <a class="button" href="#qr">QR y NFC</a>
+    </nav>
+    <p id="notice" role="status"></p>
+    <section id="caja-view" class="biz-panel" aria-label="Caja"><p role="status">Cargando…</p></section>
+    <footer class="caja-footer">
+      <nav class="bar" aria-label="Makoy Corp">
+        <a href="/">Makoy</a>
+        <a href="/sede">Sede</a>
+        <a href="/app/juegos">Arena</a>
+        <a href="/app/archivos">Bóveda</a>
+        <a href="/actividad">Actividad</a>
+        <a href="/sede#grafo">Cerebro</a>
+      </nav>
+      <div data-enlace-movil="caja"></div>
+      <details class="shortcuts"><summary>Atajos de teclado</summary>
+        <p><kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>5</kbd> abre las cinco primeras secciones. <kbd>/</kbd> enfoca la búsqueda de Ideas o Clientes.</p>
+      </details>
+    </footer>
+  </main>
+</body>
+</html>
