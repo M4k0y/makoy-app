@@ -3,15 +3,45 @@ import SwiftUI
 
 @main
 struct MakoyLauncher: App {
+    @NSApplicationDelegateAdaptor(LauncherAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         Window("Makoy Launcher", id: "launcher") {
-            LauncherView()
+            LauncherWindow(appDelegate: appDelegate)
                 .preferredColorScheme(.dark)
                 .environment(\.locale, Locale(identifier: "es_ES"))
         }
         .defaultSize(width: 1080, height: 720)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
+    }
+}
+
+private final class LauncherAppDelegate: NSObject, NSApplicationDelegate {
+    var showWindow: (() -> Void)?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        sender.activate(ignoringOtherApps: true)
+        guard let showWindow else { return true }
+        showWindow()
+        return false
+    }
+}
+
+private struct LauncherWindow: View {
+    @Environment(\.openWindow) private var openWindow
+    let appDelegate: LauncherAppDelegate
+
+    var body: some View {
+        LauncherView()
+            .onAppear {
+                appDelegate.showWindow = { [openWindow] in openWindow(id: "launcher") }
+            }
     }
 }
 
@@ -35,6 +65,7 @@ private struct WindowMaterial: NSViewRepresentable {
             window.titlebarAppearsTransparent = true
             window.isOpaque = false
             window.backgroundColor = .clear
+            window.makeKeyAndOrderFront(nil)
         }
         return view
     }
@@ -115,6 +146,8 @@ struct LauncherView: View {
     @State private var showNewInstance = false
     @State private var mcVersions: [String] = []
     @FocusState private var searchFocus: Bool
+    @State private var modFilter = ""
+    @State private var removing: LocalMod?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -181,6 +214,10 @@ struct LauncherView: View {
             Button("Jugar sin cerrar") { model.handleClose(1) }
             Button("Cancelar", role: .cancel) { model.handleClose(0) }
         } message: { Text("\(model.closingNames). Guarda el trabajo si alguna aplicación te lo pide.") }
+        .confirmationDialog("¿Quitar \(removing?.name ?? "este mod")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button("Mover a la Papelera", role: .destructive) { if let mod = removing { model.remove(mod) }; removing = nil }
+            Button("Cancelar", role: .cancel) { removing = nil }
+        } message: { Text("Podrás recuperarlo desde la Papelera de macOS.") }
         .sheet(isPresented: $showNewInstance) {
             NewInstanceSheet(versions: mcVersions) { name, game, loader, ram in
                 model.createInstance(name: name, game: game, loader: loader, ram: ram)
@@ -389,13 +426,27 @@ struct LauncherView: View {
                         .buttonStyle(LauncherButton()).help("Abrir carpeta de mods").accessibilityLabel("Abrir carpeta de mods")
                     Button("Buscar actualizaciones") { model.checkUpdates() }.buttonStyle(LauncherButton())
                         .disabled(model.mods.isEmpty || model.action != nil || model.loading || instance.loader == nil)
+                    if let count = model.modUpdates?.available.count, count > 0 {
+                        Button("Actualizar todo (\(count))") { model.update() }.buttonStyle(LauncherButton(primary: true))
+                            .disabled(model.phase.busy || model.action != nil || model.loading)
+                    }
                 }
+            }
+            if model.mods.count > 8 {
+                HStack(spacing: 10) {
+                    Image(systemName: "line.3.horizontal.decrease").foregroundStyle(Palette.muted)
+                    TextField("Filtrar mods instalados", text: $modFilter).textFieldStyle(.plain)
+                    if !modFilter.isEmpty {
+                        Button { modFilter = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain).foregroundStyle(Palette.muted).accessibilityLabel("Borrar filtro")
+                    }
+                }.modifier(Panel(padding: 10))
             }
             if model.mods.isEmpty {
                 empty("Sin mods instalados", detail: "Aquí aparecerán los archivos de la carpeta de mods.", icon: "puzzlepiece.extension")
             } else {
                 VStack(spacing: 0) {
-                    ForEach(model.mods) { mod in
+                    ForEach(visibleMods) { mod in
                         HStack(spacing: 12) {
                             Group {
                                 if let bytes = mod.icon, let icon = NSImage(data: bytes) {
@@ -406,19 +457,32 @@ struct LauncherView: View {
                                 Text(mod.name).font(.system(size: 14, weight: .semibold))
                                 Text(mod.version).font(.caption).foregroundStyle(Palette.muted)
                                 if let version = model.modUpdates?.available[mod.url] {
-                                    Text("Disponible: \(version)").font(.caption.weight(.medium)).foregroundStyle(Palette.lime)
+                                    Text("Disponible: \(version.version_number)").font(.caption.weight(.medium)).foregroundStyle(Palette.lime)
                                 }
                             }
                             Spacer()
+                            if model.modUpdates?.available[mod.url] != nil {
+                                Button("Actualizar") { model.update(mod) }.buttonStyle(LauncherButton())
+                                    .disabled(model.phase.busy || model.action != nil || model.loading)
+                            }
+                            Button { removing = mod } label: { Image(systemName: "trash") }
+                                .buttonStyle(LauncherButton()).help("Mover a la Papelera").accessibilityLabel("Quitar \(mod.name)")
+                                .disabled(model.phase.busy || model.action != nil || model.loading)
                             Toggle("Activar \(mod.name)", isOn: Binding(get: { mod.enabled }, set: { _ in model.toggle(mod) }))
                                 .toggleStyle(.switch).labelsHidden().controlSize(.small)
                                 .disabled(model.phase.busy || model.action != nil || model.loading)
                         }.padding(.vertical, 9)
-                        if mod.id != model.mods.last?.id { Divider() }
+                        if mod.id != visibleMods.last?.id { Divider() }
                     }
                 }.modifier(Panel(padding: 14))
             }
         }
+    }
+
+    private var visibleMods: [LocalMod] {
+        let term = modFilter.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return model.mods }
+        return model.mods.filter { $0.name.localizedCaseInsensitiveContains(term) || $0.url.lastPathComponent.localizedCaseInsensitiveContains(term) }
     }
 
     private var worldsPage: some View {
@@ -493,13 +557,13 @@ struct LauncherView: View {
             VStack(alignment: .leading, spacing: 13) {
                 Label("Memoria de Minecraft", systemImage: "memorychip").font(.headline)
                 HStack(spacing: 14) {
-                    Slider(value: $model.ram, in: 1024...4096, step: 256) { Text("RAM máxima") }
+                    Slider(value: $model.ram, in: 1024...Double(MacMemory.maxMB), step: 256) { Text("RAM máxima") }
                         .tint(Palette.lime).accessibilityValue(ramLabel)
                     Text(ramLabel).font(.system(.body, design: .monospaced).weight(.semibold))
                 }
-                Text("En este Mac de 8 GB, reserva como máximo 4 GB para Minecraft. macOS y las demás apps también necesitan memoria.")
+                Text("En este Mac de \(MacMemory.totalGB) GB, reserva como máximo \(MacMemory.maxMB / 1024) GB para Minecraft. macOS y las demás apps también necesitan memoria.")
                     .font(.callout).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
-                if let instance = model.instance, instance.ram > 4096 {
+                if let instance = model.instance, instance.ram > MacMemory.maxMB {
                     Text("Prism tiene configurados \(instance.ram) MB. Guarda para aplicar el límite.").font(.callout).foregroundStyle(.yellow)
                 }
                 Button("Guardar memoria") { model.saveRAM() }.buttonStyle(LauncherButton())

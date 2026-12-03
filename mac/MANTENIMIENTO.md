@@ -1,6 +1,6 @@
 # Makoy en el MacBook Air
 
-La app mantiene el servidor al cerrar su ventana. Al volver a abrir Makoy desde el Dock recupera la ventana y comprueba el servidor. No hace falta tener Codex o Claude abiertos. Después de reiniciar el Mac, abrir Makoy una vez y mantener Tailscale conectado. El inicio del servidor conserva sus registros anteriores.
+La app mantiene el servidor al cerrar su ventana. Al volver a abrir Makoy desde la barra lateral de la isla recupera la ventana y comprueba el servidor. No hace falta tener Codex o Claude abiertos. Después de reiniciar el Mac, abrir Makoy una vez y mantener Tailscale conectado. El inicio del servidor conserva sus registros anteriores.
 
 El acceso desde fuera requiere Tailscale conectado y el Mac despierto. Apagar la pantalla es compatible; suspender el Mac corta la disponibilidad. No se han cambiado permanentemente los ajustes de energía. Durante el trabajo del 18/11 se creó una protección temporal de suspensión de una hora que deja apagar la pantalla.
 
@@ -29,6 +29,16 @@ Al desplegar la isla (MakoyIsland) debe haber un apartado **«Ecosistema»** con
 ## Integraciones nativas de Makoy Corp
 
 Ejecuta `cd ~/Makoy && mac/build_extras.sh`. Compila con `swiftc`, firma localmente e instala **Makoy Corp.app** y la actualización de **MakoyIsland.app** en `~/Applications`. `--check` compila en una carpeta temporal y prueba el arranque de las dos apps. `--no-open` solo instala. Abre Makoy para arrancar su servidor cuando haga falta. El menú **Abrir al iniciar sesión** registra Makoy Corp como ítem de inicio de macOS. El LaunchAgent existente de la isla puede seguir usando la misma ruta. Si ya hay una copia de la isla en memoria, `launchctl kickstart -k gui/$(id -u)/local.makoy.island` recarga el binario; si no está registrado, cierra la copia anterior y vuelve a abrir la app.
+
+### Barra lateral de Accesos
+
+Deja el cursor en el borde derecho, a media altura. Haz clic en un icono para abrirlo. Arrastra un icono sobre otro de su grupo para cambiar el orden. Los juegos quedan al final. El orden se guarda en `/Volumes/EXT/★ Accesos/.makoy-barra-orden.json`. Si el JSON falta o no se puede leer, la barra usa los nombres de los accesos, incluidos sus prefijos numéricos. Se conservan los enlaces y el respaldo `.makoy-barra-prioridad-v1`.
+
+El punto indica que la app está abierta. Pulsa **Cerrar** en el icono o elige **Cerrar** con clic secundario. La isla pide confirmación y solicita el cierre normal. Si la app pregunta por cambios sin guardar, puedes guardarlos o cancelar allí.
+
+Las compilaciones de Makoy, Sede, Arena, Bóveda, Caja y Makoy Launcher usan `LSUIElement=true`. Al abrirlas desde la barra se activan y muestran su ventana. No aparecen en el Dock ni en Cmd+Tab y puedes abrirlas y cerrarlas desde la barra. Los pines que ya existan en el Dock se gestionan desde macOS. El código nativo de Dev Hub vive en su repositorio separado.
+
+Para compilar las seis apps fuera de `~/Applications`, usa `MAKOY_APP_DIR=/ruta/temporal mac/build_….sh`. `mac/build.sh` actualiza un paquete Makoy.app existente y conserva su plist y sus recursos. Para probar ese script en temporal, copia primero el paquete a ese directorio.
 
 | Desde dónde | Cómo usarlo |
 | --- | --- |

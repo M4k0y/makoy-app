@@ -116,7 +116,7 @@ final class LauncherModel: ObservableObject {
                 UserDefaults.standard.set(selectedID, forKey: "lastInstance")
             }
             guard let instance else { return }
-            ram = Double(min(4096, max(1024, instance.ram)))
+            ram = Double(min(MacMemory.maxMB, max(1024, instance.ram)))
             let installedMods = try await LauncherDisk.work { try LocalMod.scan(instance) }
             guard loadID == id else { return }
             mods = installedMods
@@ -199,6 +199,35 @@ final class LauncherModel: ObservableObject {
             let unknown = updates.unknown
             let detail = unknown == 0 ? "" : " Archivos sin identificar: \(unknown)."
             self.notice = (count == 0 ? "El catálogo no ofrece actualizaciones para los mods identificados." : "Actualizaciones disponibles: \(count).") + detail
+        }
+    }
+
+    func update(_ only: LocalMod? = nil) {
+        guard !phase.busy, let available = modUpdates?.available else { return }
+        let chosen = only.map { mod in available.filter { $0.key == mod.url } } ?? available
+        guard !chosen.isEmpty else { return }
+        operate(chosen.count == 1 ? "Actualizando mod…" : "Actualizando \(chosen.count) mods…") { instance in
+            let count = try await self.modrinth.apply(chosen, instance: instance)
+            self.mods = try await LauncherDisk.work { try LocalMod.scan(instance) }
+            var left = available
+            for url in chosen.keys { left[url] = nil }
+            self.modUpdates = ModUpdates(available: left.filter { url, _ in self.mods.contains { $0.url == url } },
+                                         unknown: self.modUpdates?.unknown ?? 0)
+            self.notice = count == 1 ? "Se ha actualizado 1 mod. La versión anterior está en la Papelera."
+                : "Se han actualizado \(count) mods. Las versiones anteriores están en la Papelera."
+        }
+    }
+
+    func remove(_ mod: LocalMod) {
+        guard !phase.busy else { return }
+        operate("Quitando \(mod.name)…") { instance in
+            self.mods = try await LauncherDisk.work {
+                guard Prism.java(in: instance) == nil else { throw LauncherError("Cierra Minecraft antes de quitar mods.") }
+                try mod.trash()
+                return try LocalMod.scan(instance)
+            }
+            self.modUpdates = self.modUpdates.map { ModUpdates(available: $0.available.filter { $0.key != mod.url }, unknown: $0.unknown) }
+            self.notice = "\(mod.name) se ha movido a la Papelera."
         }
     }
 

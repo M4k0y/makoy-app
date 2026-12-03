@@ -97,8 +97,14 @@ def dormir(d):  # luna
     d.bitmap((0, 0), luna, fill=BLANCO)
 
 
+def studio(d):  # mesa de mezclas: tres faders con su botón
+    for x, y in ((352, 600), (512, 420), (672, 540)):
+        barra(d, x, 300, 724)
+        d.ellipse(k(x - 70, y - 70, x + 70, y + 70), fill=(14, 14, 16, 255), outline=BLANCO, width=W)
+
+
 APPS = {"Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
-        "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir}
+        "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir, "Studio": studio}
 
 
 def main(nombres=APPS):

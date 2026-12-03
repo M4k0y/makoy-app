@@ -13,6 +13,14 @@ func launcherMessage(_ error: Error) -> String {
     return "No se pudo completar la operación. Comprueba los permisos y el espacio disponible."
 }
 
+enum MacMemory {
+    /// Memoria física redondeada a GB (8 en el MacBook Air M3, 16 en el Mac mini M4).
+    static let totalGB = Int((ProcessInfo.processInfo.physicalMemory + (1 << 29)) >> 30)
+    /// Tope para Minecraft: la mitad de la RAM, entre 2 y 8 GB.
+    static let maxMB = max(2048, min(8192, totalGB * 512))
+    static var options: [Int] { stride(from: 2048, through: maxMB, by: 1024).map { $0 } }
+}
+
 struct LauncherThumbnail: @unchecked Sendable {
     // CGImage is immutable. AppKit wraps it on the main actor.
     let image: CGImage
@@ -224,6 +232,10 @@ struct LocalMod: Identifiable, Sendable {
             return LocalMod(url: url, name: metadata?.name ?? metadata?.id ?? fallback,
                             version: metadata?.version ?? "Versión sin identificar", icon: icon)
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func trash() throws {
+        try LauncherDisk.fm.trashItem(at: url, resultingItemURL: nil)
     }
 
     func toggle() throws {

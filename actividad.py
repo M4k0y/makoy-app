@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parent
 CACHE = Path.home() / "Library/Caches/Makoy"
 HISTORIAL = CACHE / "actividad_hist.json"
 ORDENES = CACHE / "actividad_ordenes.json"
+STUDIO = CACHE / "studio_activity.json"
 LOGS = Path.home() / "Library/Logs"
 ICONO = "/static/iconos/sede-180.png"
 MOTORES = {"codex": "ChatGPT", "claude": "Claude", "gratis": "IAs gratuitas"}
@@ -116,6 +117,8 @@ def _identificar(args):
         )
         return "codex", _titulo(prompt, "Codex")
     claude = re.match(r'^\S*\bclaude(?:\s+(.*))?$', args)
+    if not claude and not re.search(r'/Helpers/disclaimer\s', args):  # app de escritorio: ruta con espacios
+        claude = re.search(r'/claude\.app/Contents/MacOS/claude(?:\s+(.*))?$', args)
     if claude:
         opciones = claude[1] or ""
         agente = re.search(r'(?:^|\s)--agent(?:=|\s+)(\S+)', opciones)
@@ -221,6 +224,29 @@ def _tareas(procesos, ordenes, ahora):
                 "codex", _titulo(orden["texto"], "Orden"),
                 max(0, int(ahora - orden["inicio"])), "Orden móvil",
             )
+
+    studio = _leer(STUDIO, {})
+    if isinstance(studio, dict):
+        owner = studio.get("owner")
+        pid = studio.get("pid")
+        motor = studio.get("motor")
+        inicio = studio.get("inicio")
+        project = studio.get("project")
+        identifier = studio.get("id")
+        if (type(owner) is int and owner > 0 and isinstance(motor, str) and motor in ("codex", "claude")
+                and type(inicio) in (int, float) and 0 <= inicio <= ahora
+                and isinstance(project, str) and isinstance(identifier, str)):
+            if procesos is None:
+                activo = _pid_vivo(owner)
+            else:
+                parent = procesos.get(owner)
+                activo = bool(parent and parent[0] + 2 >= ahora - inicio
+                              and re.search(r"(?:^|[/ ])studio\.py(?:\s|$)", parent[1]))
+            if activo:
+                clave = f"studio-{identifier}"
+                tareas[clave] = motor, _titulo(project, "Encargo"), int(ahora - inicio), "Makoy Studio"
+                if type(pid) is int and procesos and pid in procesos and procesos[pid][2] == owner:
+                    padres[pid] = clave
 
     for pid, (transcurrido, args, ppid) in (procesos or {}).items():
         identificada = _identificar(args)

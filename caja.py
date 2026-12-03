@@ -4,6 +4,8 @@ import re
 import unicodedata
 from datetime import date, datetime
 from hashlib import sha256
+from math import ceil
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -19,6 +21,44 @@ ROOT = Path(__file__).resolve().parent
 HEADERS = {"Cache-Control": "no-store"}
 VIA_FIELDS = ("title", "prioridad", "estado", "precio", "coste", "tiempo", "accion", "fecha")
 Cents = Annotated[int, Field(strict=True, gt=0, le=100_000_000_000)]
+
+PLAN_ACCIONES = (
+    ('segunda-mano', 'Vender artículos propios en desuso', '20–120 € orientativos · confirmar artículos, precio y comprador', 'Elige hasta cinco artículos que puedas vender, compara precios y publica fotos en Wallapop o Vinted. Prioriza recogida en persona por Wallapop y confirma el cobro al entregar.'),
+    ('conocidos', 'Ofrecer un servicio a conocidos', '15–45 € por encargo · precios propuestos', 'Escribe a cinco conocidos. Ofrece una clase corta de FL, grabar o mezclar una voz, un vídeo con la ZV1 o un arreglo básico de ordenador. Cierra alcance, hora y pago al entregar.'),
+    ('restaurantes', 'Presentar la carta QR + NFC', '95 € por anticipo confirmado · pack de 190 €', 'Prueba en el móvil las demos de O Lar de Angel, A Carabela y Bodega Mondariz. Confirma horario, trayecto y quién decide. Pide cinco minutos para enseñar la carta. Confirma cómo facturar antes de cobrar el 50 %.'),
+    ('turnos', 'Buscar un turno de un día en Vigo', 'Ejemplo: 60 € brutos por 6 h a 10 €/h · confirmar tarifa y abono', 'Consulta Eurofirms, Adecco, Randstad, JOB TODAY y Jobandtalent. Pregunta por extras de eventos, montaje de sonido o mudanzas. Confirma contrato, alta, trayecto y día de pago.'),
+    ('marketplaces', 'Preparar Fiverr y Upwork', '0 € previstos antes del 5 · confirmar tarifas y plazos', 'Si ya hiciste lo anterior, dedica 15 minutos al borrador de arreglo móvil de Fiverr y guarda una búsqueda de encargos en Upwork.'),
+)
+
+
+def plan_emergencia(movimientos, hoy=None):
+    inicio, limite, meta = date(2026, 12, 2), date(2026, 12, 5), 25000
+    zona = ZoneInfo("Europe/Madrid")
+    hoy = hoy or datetime.now(zona).date()
+    total = sum(item["centimos"] for item in movimientos if item.get("tipo") == "Ingreso"
+                and inicio.isoformat() <= item["fecha"] < limite.isoformat())
+    faltan = max(0, meta - total)
+    dias = (limite - hoy).days
+    return {"meta": meta, "total": total, "faltan": faltan, "ritmo": ceil(faltan / dias) if dias > 0 else None,
+            "limite": datetime.combine(limite, datetime.min.time(), zona).isoformat(),
+            "cerrado": dias <= 0, "acciones": PLAN_ACCIONES}
+
+
+def resumen_mensual(movimientos):
+    meses = {}
+    for item in movimientos:
+        mes = item["fecha"][:7]
+        total = meses.setdefault(mes, {"ingreso": 0, "beneficio": 0, "gasto": 0, "recurrente": 0})
+        centimos = item["centimos"]
+        if item["tipo"] == "Ingreso":
+            total["ingreso"] += centimos
+            total["beneficio"] += centimos
+            if item.get("recurrente"):
+                total["recurrente"] += centimos
+        else:
+            total["gasto"] += centimos
+            total["beneficio"] -= centimos
+    return meses
 
 
 class Movimiento(BaseModel):
@@ -228,8 +268,12 @@ def register(app, vault):
     @app.get("/api/caja/cuentas")
     def cuentas(request: Request):
         exigir_admin(request)
+        movimientos = db_read("caja_movimientos")
         return JSONResponse({
-            "movimientos": db_read("caja_movimientos"),
+            "movimientos": movimientos,
+            "plan": plan_emergencia(movimientos),
+            "mes_actual": datetime.now(ZoneInfo("Europe/Madrid")).strftime("%Y-%m"),
+            "resumen": resumen_mensual(movimientos),
             "objetivos": db_read("caja_objetivos"),
             "emergencia": db_read("caja_emergencia_20261205"),
         }, headers=HEADERS)

@@ -268,7 +268,9 @@ def _compilando(p: Path) -> bool:
     return False
 
 
-def register(app):
+def register(app, server_busy=lambda: True):
+    import mac_studio
+    mac_studio.register(app, server_busy)
     try:
         for f in (Path(cfg()["ext"]) / ".makoy_tmp").glob("*"):
             if f.is_file() and time.time() - f.stat().st_mtime > 600:

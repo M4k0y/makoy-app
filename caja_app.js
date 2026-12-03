@@ -7,18 +7,9 @@
   const money = cents => eur(cents / 100);
   let selectedMonth = localDate().slice(0, 7);
   let prospectos;
-  const emergencyDeadline = Date.parse("2026-12-05T00:00:00+01:00");
+  let emergencyDeadline;
   const sources = ["Segunda mano", "Música", "Web y NFC", "Vídeo y contenido", "Freelance", "Productos digitales", "Turnos", "Otros"];
   const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, "0")).join("");
-  const goalAmount = 25000;
-  const emergencyActions = [
-    ["segunda-mano", "Vender artículos propios en desuso", "20–120 € orientativos · confirmar artículos, precio y comprador", "Elige hasta cinco artículos que puedas vender, compara precios y publica fotos en Wallapop o Vinted. Prioriza recogida en persona por Wallapop y confirma el cobro al entregar."],
-    ["conocidos", "Ofrecer un servicio a conocidos", "15–45 € por encargo · precios propuestos", "Escribe a cinco conocidos. Ofrece una clase corta de FL, grabar o mezclar una voz, un vídeo con la ZV1 o un arreglo básico de ordenador. Cierra alcance, hora y pago al entregar."],
-    ["restaurantes", "Presentar la carta QR + NFC", "95 € por anticipo confirmado · pack de 190 €", "Prueba en el móvil las demos de O Lar de Angel, A Carabela y Bodega Mondariz. Confirma horario, trayecto y quién decide. Pide cinco minutos para enseñar la carta. Confirma cómo facturar antes de cobrar el 50 %."],
-    ["turnos", "Buscar un turno de un día en Vigo", "Ejemplo: 60 € brutos por 6 h a 10 €/h · confirmar tarifa y abono", "Consulta Eurofirms, Adecco, Randstad, JOB TODAY y Jobandtalent. Pregunta por extras de eventos, montaje de sonido o mudanzas. Confirma contrato, alta, trayecto y día de pago."],
-    ["marketplaces", "Preparar Fiverr y Upwork", "0 € previstos antes del 5 · confirmar tarifas y plazos", "Si ya hiciste lo anterior, dedica 15 minutos al borrador de arreglo móvil de Fiverr y guarda una búsqueda de encargos en Upwork."],
-  ];
-
   function updateCountdown() {
     const clock = document.querySelector("#caja-cuenta-atras");
     if (!clock) return;
@@ -28,16 +19,8 @@
       : `${Math.floor(minutes / 1440)} d · ${Math.floor(minutes / 60) % 24} h · ${minutes % 60} min`;
   }
 
-  function goalMetrics(movimientos) {
-    const total = movimientos.reduce((sum, item) => item.tipo === "Ingreso" &&
-      item.fecha >= "2026-12-02" && item.fecha < "2026-12-05" ? sum + item.centimos : sum, 0);
-    const missing = Math.max(0, goalAmount - total);
-    const remainingDays = Math.max(0, Date.parse("2026-12-05") - Date.parse(localDate())) / 86400000;
-    return {total, missing, pace: remainingDays ? Math.ceil(missing / remainingDays) : null};
-  }
-
-  function renderGoal(section, movimientos) {
-    const {total, missing, pace} = goalMetrics(movimientos);
+  function renderGoal(section, {total, faltan: missing, ritmo: pace, meta: goalAmount, limite}) {
+    emergencyDeadline = Date.parse(limite);
     section.innerHTML = `<div class="bar goal-heading"><h2>250 € antes del 5 de diciembre</h2>
       <span id="caja-cuenta-atras"></span></div>
       <p class="goal-total"><strong>${money(total)}</strong><span> cobrados</span></p>
@@ -71,7 +54,7 @@
     };
   }
 
-  function renderEmergencyPlan(section, actions) {
+  function renderEmergencyPlan(section, actions, emergencyActions) {
     const completed = new Map(actions.map(action => [action.id, action.hecha]));
     const pending = emergencyActions.filter(([id]) => !completed.get(id)).slice(0, 3);
     const actionRow = ([id, title, amount, today]) => `<li>
@@ -90,7 +73,7 @@
         try {
           await post("emergencia", {id, hecha});
           completed.set(id, hecha);
-          renderEmergencyPlan(section, [...completed].map(([id, hecha]) => ({id, hecha})));
+          renderEmergencyPlan(section, [...completed].map(([id, hecha]) => ({id, hecha})), emergencyActions);
           section.querySelector("[data-action]")?.focus({preventScroll: true});
           toast(hecha ? "Acción marcada como hecha." : "Acción marcada como pendiente.");
         } catch (error) {
@@ -285,18 +268,11 @@
   }
 
   async function renderCuentas(section) {
-    const {movimientos, objetivos} = await dbRequest("/api/caja/cuentas");
+    const {movimientos, objetivos, plan, resumen} = await dbRequest("/api/caja/cuentas");
     function render() {
       const items = movimientos.filter(item => item.fecha.startsWith(selectedMonth + "-"))
         .sort((a, b) => b.fecha.localeCompare(a.fecha));
-      const total = {ingreso: 0, gasto: 0, recurrente: 0};
-      for (const item of items) {
-        if (item.tipo === "Ingreso") {
-          total.ingreso += item.centimos;
-          if (item.recurrente) total.recurrente += item.centimos;
-        } else total.gasto += item.centimos;
-      }
-      total.beneficio = total.ingreso - total.gasto;
+      const total = resumen[selectedMonth] || {ingreso: 0, gasto: 0, recurrente: 0, beneficio: 0};
       const goal = objetivos.find(item => item.mes === selectedMonth) || {};
       const reload = () => renderCuentas(section).catch(error => {
         report(section, error, reload);
@@ -308,7 +284,7 @@
       }
       const ranking = [...bySource].sort((a, b) => b[1] - a[1]);
       const best = ranking.find(([via]) => via !== "Sin clasificar");
-      const {pace} = goalMetrics(movimientos);
+      const {ritmo: pace} = plan;
       section.innerHTML = `<div class="bar month-header"><h2>Caja del mes</h2>
         <label>Mes <input type="month" id="caja-mes" value="${esc(selectedMonth)}" min="1000-01" max="9999-12"></label></div>
         <div class="money-grid">${[["ingreso", "Ingresos"], ["gasto", "Gastos"], ["beneficio", "Beneficio"], ["recurrente", "Recurrente"]]
@@ -480,9 +456,9 @@
     const action = section.querySelector("#caja-accion");
     const board = section.querySelector("#caja-vias");
     const loadGoal = () => dbRequest("/api/caja/cuentas")
-      .then(({movimientos, emergencia}) => {
-        renderGoal(goal, movimientos);
-        renderEmergencyPlan(plan, emergencia);
+      .then(({plan: objetivo, emergencia}) => {
+        renderGoal(goal, objetivo);
+        renderEmergencyPlan(plan, emergencia, objetivo.acciones);
       }).catch(error => {
         report(goal, error, loadGoal);
         report(plan, error, loadGoal);

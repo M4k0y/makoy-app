@@ -915,32 +915,104 @@ struct Vista: View {
     }
 }
 
-// ---------------- lateral: tus Accesos al llevar el ratón al borde izquierdo ----------------
+// ---------------- lateral: tus Accesos al llevar el ratón al borde derecho ----------------
 let accesosDir = URL(fileURLWithPath: "/Volumes/EXT/★ Accesos")
-struct Acceso: Identifiable, Equatable { var id: String { ruta }; var nombre: String; var ruta: String; var juego: Bool }
+let tipoArrastreAcceso = "local.makoy.island.access"
+struct Acceso: Identifiable, Equatable {
+    let id: String
+    let nombre: String
+    let ruta: String
+    let juego: Bool
+}
 
-func leerAccesos() -> [Acceso] {
+func leerAccesos(en carpeta: URL) -> [Acceso] {
     let fm = FileManager.default
-    guard let l = try? fm.contentsOfDirectory(at: accesosDir, includingPropertiesForKeys: nil) else { return [] }
-    return l.filter { !$0.lastPathComponent.hasPrefix(".") }.compactMap { u in
-        let r = u.resolvingSymlinksInPath().path
+    guard let enlaces = try? fm.contentsOfDirectory(at: carpeta, includingPropertiesForKeys: nil,
+                                                    options: .skipsHiddenFiles) else { return [] }
+    let ordenURL = carpeta.appendingPathComponent(".makoy-barra-orden.json")
+    let orden = (try? JSONDecoder().decode([String].self, from: Data(contentsOf: ordenURL))) ?? []
+    var posiciones: [String: Int] = [:]
+    for (indice, id) in orden.enumerated() where posiciones[id] == nil { posiciones[id] = indice }
+
+    return enlaces.compactMap { enlace -> Acceso? in
+        let r = enlace.resolvingSymlinksInPath().path
         var dir: ObjCBool = false
-        // solo apps y carpetas: nada de .log, .command ni otros archivos sueltos
+        // Solo apps y carpetas, incluidos los accesos por enlace simbólico.
         guard fm.fileExists(atPath: r, isDirectory: &dir), dir.boolValue else { return nil }
-        let esJuego = r.hasPrefix(juegosDir.path) && r.hasSuffix(".app")
-        return Acceso(nombre: nombreBonito(u.lastPathComponent), ruta: r, juego: esJuego)
-    }.sorted { ($0.juego ? 1 : 0, $0.nombre) < ($1.juego ? 1 : 0, $1.nombre) }
+        let esJuego = r.hasPrefix(juegosDir.path + "/") && r.hasSuffix(".app")
+        return Acceso(id: enlace.lastPathComponent, nombre: nombreBonito(enlace.lastPathComponent),
+                      ruta: r, juego: esJuego)
+    }.sorted {
+        ($0.juego ? 1 : 0, posiciones[$0.id] ?? Int.max, $0.nombre, $0.id) <
+        ($1.juego ? 1 : 0, posiciones[$1.id] ?? Int.max, $1.nombre, $1.id)
+    }
 }
 
 final class Lateral: ObservableObject {
     @Published var abierto = false
     @Published var accesos: [Acceso] = []
-    @Published var abiertas: Set<String> = []
-    func refrescar() {
-        accesos = leerAccesos()
-        abiertas = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleURL?.resolvingSymlinksInPath().path })
-        if let j = juegoAbierto() { abiertas.insert(j.app) }
+    @Published private var abiertas: Set<String> = []
+    @Published private var juegoActivo: String?
+    private let carpeta = accesosDir
+
+    func refrescar(juego: String?) {
+        accesos = leerAccesos(en: carpeta)
+        refrescarAbiertas(juego: juego)
     }
+
+    private func rutaActiva(_ app: NSRunningApplication) -> String? {
+        guard !app.isTerminated else { return nil }
+        return app.bundleURL?.resolvingSymlinksInPath().path
+    }
+
+    func refrescarAbiertas(juego: String?) {
+        let rutas = Set(NSWorkspace.shared.runningApplications.compactMap(rutaActiva))
+        if abiertas != rutas { abiertas = rutas }
+        if juegoActivo != juego { juegoActivo = juego }
+    }
+
+    func estaAbierta(_ a: Acceso) -> Bool { puedeCerrar(a) || (a.juego && juegoActivo == a.ruta) }
+    func puedeCerrar(_ a: Acceso) -> Bool { abiertas.contains(a.ruta) }
+
+    func cerrar(_ a: Acceso) {
+        guard let app = NSWorkspace.shared.runningApplications.first(where: { rutaActiva($0) == a.ruta }) else { return }
+        let aviso = NSAlert()
+        aviso.messageText = "¿Cerrar \(a.nombre)?"
+        aviso.informativeText = "Guarda los cambios pendientes. Si la app pide confirmación, puedes cancelar el cierre allí."
+        aviso.addButton(withTitle: "Cerrar")
+        aviso.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        NSApp.activate(ignoringOtherApps: true)
+        guard aviso.runModal() == .alertFirstButtonReturn, !app.isTerminated else { return }
+        app.activate(options: [])
+        if !app.terminate() { mostrarError("No se pudo solicitar el cierre de \(a.nombre).") }
+    }
+
+    func reordenar(_ origen: String, sobre destino: Acceso) {
+        // Releer al soltar para incorporar cambios del Finder durante el arrastre.
+        var nuevo = leerAccesos(en: carpeta)
+        guard origen != destino.id,
+              let desde = nuevo.firstIndex(where: { $0.id == origen }),
+              let hasta = nuevo.firstIndex(where: { $0.id == destino.id }),
+              nuevo[desde].juego == nuevo[hasta].juego else { return }
+        let acceso = nuevo.remove(at: desde)
+        nuevo.insert(acceso, at: hasta)
+        do {
+            let datos = try JSONEncoder().encode(nuevo.map(\.id))
+            try datos.write(to: carpeta.appendingPathComponent(".makoy-barra-orden.json"), options: .atomic)
+            accesos = nuevo
+        } catch {
+            mostrarError("No se pudo guardar el orden de los accesos.", detalle: error.localizedDescription)
+        }
+    }
+
+    private func mostrarError(_ mensaje: String, detalle: String = "") {
+        let aviso = NSAlert()
+        aviso.messageText = mensaje
+        aviso.informativeText = detalle
+        NSApp.activate(ignoringOtherApps: true)
+        aviso.runModal()
+    }
+
     func abrir(_ a: Acceso) {
         if a.juego { abrirJuego(a.ruta) } else { NSWorkspace.shared.open(URL(fileURLWithPath: a.ruta)) }
         withAnimation(muelle) { abierto = false }
@@ -949,6 +1021,7 @@ final class Lateral: ObservableObject {
 
 struct IconoLateral: View {
     let a: Acceso; let activa: Bool; let accion: () -> Void
+    let cerrar: (() -> Void)?
     @StateObject private var highlight = IslandHighlight()
     @ObservedObject var tema = Tema.shared
     var body: some View {
@@ -958,10 +1031,28 @@ struct IconoLateral: View {
                     .clipShape(RoundedRectangle(cornerRadius: a.juego ? 9 : 0, style: .continuous))
                     .scaleEffect(highlight.active ? 1.2 : 1).shadow(color: .black.opacity(highlight.active ? 0.5 : 0), radius: 6)
                     .frame(width: 72, height: 48)
-                if activa { Circle().fill(tema.c).frame(width: 4, height: 4).padding(.trailing, 4) }
+                if activa { Circle().fill(tema.c).frame(width: 5, height: 5).padding(.trailing, 5) }
             }
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
+        .accessibilityLabel(a.nombre)
+        .accessibilityValue(activa ? "Abierta" : "")
+        .overlay(alignment: .topLeading) {
+            if let cerrar {
+                Button(action: cerrar) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 12))
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cerrar \(a.nombre)")
+                .help("Cerrar")
+            }
+        }
+        .contextMenu {
+            if let cerrar { Button("Cerrar", action: cerrar) }
+        }
         // nombre en una pastilla a la izquierda, fuera del lateral
         .overlay(alignment: .trailing) {
             if highlight.active {
@@ -985,11 +1076,11 @@ struct VistaLateral: View {
             Spacer(minLength: 0)
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
-                    ForEach(apps) { a in IconoLateral(a: a, activa: l.abiertas.contains(a.ruta)) { l.abrir(a) } }
+                    ForEach(apps, content: fila)
                     if !juegos.isEmpty {
                         Capsule().fill(Tema.shared.c.opacity(0.35)).frame(width: 28, height: 2).padding(.vertical, 10)
                     }
-                    ForEach(juegos) { a in IconoLateral(a: a, activa: l.abiertas.contains(a.ruta)) { l.abrir(a) } }
+                    ForEach(juegos, content: fila)
                 }.padding(.vertical, 12)
             }
             .frame(width: 72, height: alto)
@@ -1005,6 +1096,28 @@ struct VistaLateral: View {
         .foregroundColor(.white)
         .animation(muelle, value: l.abierto)
     }
+    private func fila(_ a: Acceso) -> some View {
+        IconoLateral(a: a, activa: l.estaAbierta(a), accion: { l.abrir(a) },
+                     cerrar: l.puedeCerrar(a) ? { l.cerrar(a) } : nil)
+            .onDrag {
+                let proveedor = NSItemProvider()
+                proveedor.registerDataRepresentation(forTypeIdentifier: tipoArrastreAcceso,
+                                                     visibility: .ownProcess) { completar in
+                    completar(Data(a.id.utf8), nil)
+                    return nil
+                }
+                return proveedor
+            }
+            .onDrop(of: [tipoArrastreAcceso], isTargeted: nil) { proveedores in
+                guard let proveedor = proveedores.first else { return false }
+                proveedor.loadDataRepresentation(forTypeIdentifier: tipoArrastreAcceso) { datos, _ in
+                    guard let datos, let origen = String(data: datos, encoding: .utf8) else { return }
+                    DispatchQueue.main.async { l.reordenar(origen, sobre: a) }
+                }
+                return true
+            }
+    }
+
     var altoMax: CGFloat { (NSScreen.screens.first { $0.safeAreaInsets.top > 0 }?.visibleFrame.height ?? 800) * 0.72 }
 }
 
@@ -1021,7 +1134,10 @@ final class Carpetas: ObservableObject {
         let fm = FileManager.default
         raices = ((try? fm.contentsOfDirectory(at: carpetasDir, includingPropertiesForKeys: nil)) ?? [])
             .filter { !$0.lastPathComponent.hasPrefix(".") }
-            .map { Acceso(nombre: $0.lastPathComponent, ruta: $0.resolvingSymlinksInPath().path, juego: false) }
+            .map {
+                let ruta = $0.resolvingSymlinksInPath().path
+                return Acceso(id: ruta, nombre: $0.lastPathComponent, ruta: ruta, juego: false)
+            }
             .sorted { $0.nombre.localizedStandardCompare($1.nombre) == .orderedAscending }
     }
     func entrar(_ u: URL) {
@@ -1174,6 +1290,7 @@ final class App: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let s = self else { return }
             tic += 1
+            if s.lateral.abierto { s.lateral.refrescarAbiertas(juego: s.isla.juego?.app) }
             s.isla.refrescarAvisos(raton: s.dentro)
             // modo y ventana de FL cada 2 s (no hace falta cada segundo)
             if tic % 2 == 0 { s.isla.leerModo(); if !s.isla.ligero { s.isla.refrescarFL() } }
@@ -1301,15 +1418,17 @@ final class App: NSObject, NSApplicationDelegate {
     func ratonLateral(_ m: NSPoint, _ f: NSRect) {
         if lateral.abierto {
             // margen a la izquierda para leer el nombre que sale al pasar por un icono
-            if m.x < f.maxX - 250 || !NSPointInRect(NSPoint(x: min(m.x, f.maxX - 1), y: m.y), f) {
+            if NSEvent.pressedMouseButtons == 0 &&
+                (m.x < f.maxX - 250 || !NSPointInRect(NSPoint(x: min(m.x, f.maxX - 1), y: m.y), f)) {
                 lat.ignoresMouseEvents = true; withAnimation(muelle) { lateral.abierto = false }
             }
             return
         }
+        lat.ignoresMouseEvents = true
         if NSEvent.pressedMouseButtons == 0 && m.x >= f.maxX - 1 && NSPointInRect(NSPoint(x: f.maxX - 1, y: m.y), f) && abs(m.y - f.midY) < f.height * 0.3 {
             if bordeDesde == nil { bordeDesde = Date() }
             if Date().timeIntervalSince(bordeDesde!) > 0.25 {
-                bordeDesde = nil; lateral.refrescar(); lat.ignoresMouseEvents = false
+                bordeDesde = nil; lateral.refrescar(juego: isla.juego?.app); lat.ignoresMouseEvents = false
                 withAnimation(muelle) { lateral.abierto = true }
             }
         } else { bordeDesde = nil }

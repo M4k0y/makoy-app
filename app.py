@@ -191,13 +191,24 @@ async def headers_mw(request: Request, call_next):
     return resp
 
 
+_subidas_activas = 0
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     # Los errores de autenticación suceden fuera del manejador de rutas de FastAPI.
+    global _subidas_activas
+    subida = request.method in ("POST", "PUT") and request.headers.get("content-type", "").startswith(
+        ("multipart/form-data", "application/octet-stream"))
+    if subida:
+        _subidas_activas += 1
     try:
         return await _guard_request(request, call_next)
     except FriendsUnavailable as exc:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    finally:
+        if subida:
+            _subidas_activas -= 1
 
 
 async def _guard_request(request: Request, call_next):
@@ -900,7 +911,16 @@ mas.register_mapa(app)
 import consigna  # noqa: E402  Mis archivos (espacio privado por persona)
 consigna.register(app, safe_name)
 import mac  # noqa: E402  Mac: estado, archivos del EXT y acciones permitidas (solo Álvaro)
-mac.register(app)
+def _studio_server_busy():
+    now = time.time()
+    return (_subidas_activas > 0
+            or any(j.get("status") in ("queued", "running") for j in tuple(jobs.values()))
+            or any(now - item["at"] < 600 for item in tuple(escucha.NOW.values()))
+            or any(now - item["seen"] < 600 for item in tuple(jam.JAMS.values()))
+            or any(item["estado"] == "moviendo" for item in tuple(mac.TAREAS.values())))
+
+
+mac.register(app, _studio_server_busy)
 mac.register_mas(app)
 import juegos  # noqa: E402  Mac › Juegos: abrir/cerrar, FPS, ajustes y compilaciones
 juegos.register(app)

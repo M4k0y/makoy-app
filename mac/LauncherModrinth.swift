@@ -41,7 +41,7 @@ struct RemoteMod: Decodable, Sendable, Equatable {
 }
 
 struct ModUpdates: Sendable {
-    let available: [URL: String]
+    let available: [URL: RemoteMod]
     let unknown: Int
 }
 
@@ -139,15 +139,52 @@ actor Modrinth {
     func updates(_ mods: [LocalMod], instance: PrismInstance) async throws -> ModUpdates {
         let (game, loader) = try target(instance)
         let found = try await identify(mods)
-        var available: [URL: String] = [:]
+        var available: [URL: RemoteMod] = [:]
         for (url, old) in found {
             let candidates = try await versions(old.project_id, game: game, loader: loader)
             if let latest = candidates.first(where: { $0.version_type == "release" || $0.version_type == old.version_type }),
                latest.id != old.id, latest.date_published > old.date_published {
-                available[url] = latest.version_number
+                available[url] = latest
             }
         }
         return ModUpdates(available: available, unknown: mods.count - found.count)
+    }
+
+    /// Descarga las versiones nuevas verificadas y sustituye los archivos. Los antiguos van a la Papelera.
+    func apply(_ updates: [URL: RemoteMod], instance: PrismInstance) async throws -> Int {
+        guard Prism.java(in: instance) == nil else { throw LauncherError("Cierra Minecraft antes de actualizar mods.") }
+        let fm = LauncherDisk.fm
+        let folder = instance.mods
+        let stage = folder.appendingPathComponent(".makoy-update-" + UUID().uuidString)
+        try fm.createDirectory(at: stage, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: stage) }
+        var pending: [(old: URL, staged: URL, destination: URL)] = []
+        for (old, version) in updates {
+            guard let jar = version.jar, jar.url.scheme == "https", jar.url.host == "cdn.modrinth.com",
+                  !jar.filename.hasPrefix("."), !jar.filename.contains("/"), !jar.hashes.isEmpty else {
+                throw LauncherError("Modrinth devolvió un archivo que no se puede instalar con seguridad.")
+            }
+            let staged = stage.appendingPathComponent(jar.filename)
+            try await VerifiedDownload.fetch(jar.url, hashes: jar.hashes, to: staged, using: session)
+            let disabled = old.pathExtension.lowercased() == "disabled"
+            let name = jar.filename + (disabled ? ".disabled" : "")
+            pending.append((old, staged, folder.appendingPathComponent(name)))
+        }
+        guard Prism.java(in: instance) == nil else { throw LauncherError("Minecraft se ha abierto durante la descarga. Cierra el juego y vuelve a intentarlo.") }
+        var done = 0
+        for item in pending {
+            guard fm.fileExists(atPath: item.old.path) else { continue }
+            guard item.destination == item.old || !fm.fileExists(atPath: item.destination.path) else { continue }
+            var trashed: NSURL?
+            try fm.trashItem(at: item.old, resultingItemURL: &trashed)
+            do { try fm.moveItem(at: item.staged, to: item.destination) }
+            catch {
+                if let trashed = trashed as URL? { try? fm.moveItem(at: trashed, to: item.old) }
+                throw error
+            }
+            done += 1
+        }
+        return done
     }
 
     func install(_ hit: ModrinthHit, instance: PrismInstance, mods: [LocalMod]) async throws -> Int {

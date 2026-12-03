@@ -107,7 +107,7 @@ struct NewInstanceSheet: View {
                 GridRow {
                     Text("Memoria")
                     Picker("Memoria", selection: $ram) {
-                        ForEach([2048, 3072, 4096], id: \.self) { Text("\($0) MB").tag($0) }
+                        ForEach(MacMemory.options, id: \.self) { Text("\($0) MB").tag($0) }
                     }.labelsHidden()
                 }
             }

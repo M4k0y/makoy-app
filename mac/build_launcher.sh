@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-install_dir="$HOME/Applications"
+install_dir="${MAKOY_APP_DIR:-$HOME/Applications}"
 app="$install_dir/Makoy Launcher.app"
 mkdir -p "$install_dir"
 build_dir=$(mktemp -d "$install_dir/.makoy-launcher.XXXXXX")
@@ -20,6 +20,7 @@ cat > "$stage/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Makoy Launcher</string>
     <key>CFBundleExecutable</key><string>MakoyLauncher</string>
     <key>CFBundleIdentifier</key><string>com.makoy.launcher</string>
+    <key>LSUIElement</key><true/>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>3.0</string>
     <key>CFBundleVersion</key><string>3</string>
