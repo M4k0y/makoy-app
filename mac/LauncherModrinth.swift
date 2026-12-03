@@ -171,8 +171,11 @@ actor Modrinth {
             pending.append((old, staged, folder.appendingPathComponent(name)))
         }
         guard Prism.java(in: instance) == nil else { throw LauncherError("Minecraft se ha abierto durante la descarga. Cierra el juego y vuelve a intentarlo.") }
+        let present = ModIdentity.index(folder)
         var done = 0
         for item in pending {
+            let others = ModIdentity.taken(present, except: [item.old])
+            guard ModIdentity.ids(item.staged).isDisjoint(with: others) else { continue }
             guard fm.fileExists(atPath: item.old.path) else { continue }
             guard item.destination == item.old || !fm.fileExists(atPath: item.destination.path) else { continue }
             var trashed: NSURL?
@@ -271,6 +274,10 @@ actor Modrinth {
             try await VerifiedDownload.fetch(jar.url, hashes: jar.hashes, to: staged, using: session)
             pending.append((staged, folder.appendingPathComponent(jar.filename)))
         }
+        // Si el mod ya está con otro nombre de archivo (no lo reconoce Modrinth), no se instala otra copia.
+        let taken = ModIdentity.taken(ModIdentity.index(folder))
+        pending.removeAll { !ModIdentity.ids($0.0).isDisjoint(with: taken) }
+        guard !pending.isEmpty else { return 0 }
         guard Prism.java(in: instance) == nil else { throw LauncherError("Minecraft se ha abierto durante la descarga. Cierra el juego y vuelve a intentarlo.") }
         let current = try LauncherDisk.children(folder).filter {
             let name = $0.lastPathComponent.lowercased()

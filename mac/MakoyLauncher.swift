@@ -46,10 +46,46 @@ private struct LauncherWindow: View {
 }
 
 enum Palette {
+    // Acento lima original + tonos de bloque (hierba, tierra, piedra).
     static let lime = Color(red: 0.79, green: 0.96, blue: 0.53)
+    static let grass = Color(red: 0.50, green: 0.82, blue: 0.27)
+    static let grassDark = Color(red: 0.27, green: 0.52, blue: 0.15)
+    static let dirt = Color(red: 0.42, green: 0.29, blue: 0.19)
+    static let stone = Color(red: 0.40, green: 0.40, blue: 0.41)
     static let muted = Color(red: 0.62, green: 0.67, blue: 0.65)
     static let ink = Color(red: 0.047, green: 0.067, blue: 0.066)
     static let border = Color.white.opacity(0.10)
+}
+
+extension View {
+    func blockShadow(_ offset: CGFloat = 2) -> some View {
+        shadow(color: .black.opacity(0.85), radius: 0, x: offset, y: offset)
+    }
+}
+
+/// Textura de píxeles determinista, como la cara de un bloque.
+struct PixelTexture: View {
+    var base: Color = Palette.ink
+    var pixel: CGFloat = 10
+    var strength: Double = 0.06
+    var body: some View {
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(base))
+            let columns = Int(size.width / pixel) + 1, rows = Int(size.height / pixel) + 1
+            for x in 0..<columns {
+                for y in 0..<rows {
+                    var h = UInt32(truncatingIfNeeded: x &* 73_856_093 ^ y &* 19_349_663)
+                    h = (h ^ (h >> 13)) &* 1_274_126_177
+                    let v = Double(h % 100) / 100
+                    guard v > 0.55 || v < 0.25 else { continue }
+                    let shade: Color = v > 0.55 ? .white.opacity(strength * (v - 0.55) * 2.2) : .black.opacity(strength * 2.4 * (0.25 - v) * 4)
+                    context.fill(Path(CGRect(x: CGFloat(x) * pixel, y: CGFloat(y) * pixel, width: pixel, height: pixel)), with: .color(shade))
+                }
+            }
+        }
+        .drawingGroup()
+        .accessibilityHidden(true)
+    }
 }
 
 private struct WindowMaterial: NSViewRepresentable {
@@ -76,26 +112,56 @@ struct Panel: ViewModifier {
     var padding: CGFloat = 17
     func body(content: Content) -> some View {
         content.padding(padding)
-            .background(.white.opacity(0.042), in: RoundedRectangle(cornerRadius: 16))
-            .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Palette.border).allowsHitTesting(false) }
+            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 14))
+            .overlay(alignment: .bottom) {
+                // Canto inferior de bloque: un detalle de relieve sobre la tarjeta limpia.
+                Rectangle().fill(.black.opacity(0.35)).frame(height: 3).allowsHitTesting(false)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Palette.border).allowsHitTesting(false) }
     }
 }
 
 struct LauncherButton: ButtonStyle {
     var primary = false
+    func makeBody(configuration: Configuration) -> some View {
+        BlockButtonBody(configuration: configuration, primary: primary)
+    }
+}
+
+/// Botón de tecla gruesa: cara limpia y redondeada con canto inferior que se hunde al pulsar.
+private struct BlockButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let primary: Bool
     @Environment(\.isEnabled) private var enabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func makeBody(configuration: Configuration) -> some View {
+    @State private var hover = false
+
+    var body: some View {
+        let pressed = configuration.isPressed
+        let depth: CGFloat = pressed ? 1 : 4
+        let face = primary ? Palette.lime : Color(red: 0.20, green: 0.22, blue: 0.22)
+        let edge = primary ? Palette.grassDark : Color.black.opacity(0.65)
         configuration.label
             .font(.system(size: primary ? 15 : 12, weight: .semibold))
             .padding(.horizontal, primary ? 20 : 12)
-            .padding(.vertical, primary ? 13 : 9)
+            .padding(.vertical, primary ? 12 : 8)
             .foregroundStyle(primary ? Palette.ink : .white)
-            .background(primary ? Palette.lime : .white.opacity(configuration.isPressed ? 0.14 : 0.075), in: RoundedRectangle(cornerRadius: 9))
-            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(primary ? .clear : Palette.border) }
+            .background {
+                RoundedRectangle(cornerRadius: 9).fill(face)
+                    .brightness(hover && enabled && !pressed ? 0.06 : 0)
+                    .overlay(alignment: .top) {
+                        Rectangle().fill(.white.opacity(primary ? 0.45 : 0.12)).frame(height: 1.5)
+                            .padding(.horizontal, 5).padding(.top, 1)
+                    }
+                    .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(primary ? .clear : Palette.border) }
+            }
+            .background { RoundedRectangle(cornerRadius: 9).fill(edge).offset(y: depth) }
+            .offset(y: pressed ? 3 : 0)
+            .padding(.bottom, 4)
             .opacity(enabled ? 1 : 0.40)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: pressed)
+            .onHover { hover = $0 }
     }
 }
 
@@ -171,6 +237,7 @@ struct LauncherView: View {
                         }
                         switch model.page {
                         case .play: playPage
+                        case .versions: VersionsPage(model: model, gameMode: gameMode)
                         case .mods: modsPage
                         case .discover: DiscoverPage(model: model, servers: servers)
                         case .servers: ServersPage(model: model, servers: servers)
@@ -186,8 +253,9 @@ struct LauncherView: View {
                 .id(model.page)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Palette.ink.opacity(0.92))
+            .background(PixelTexture(base: Palette.ink.opacity(0.92), pixel: 12, strength: 0.035))
         }
+        .tint(Palette.lime)
         .frame(minWidth: 850, minHeight: 620)
         .background(WindowMaterial().ignoresSafeArea())
         .background {
@@ -240,8 +308,8 @@ struct LauncherView: View {
             HStack(spacing: 8) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 43, height: 43).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Makoy").font(.system(size: 21, weight: .bold))
-                    Text("Launcher").font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
+                    Text("MAKOY").font(.system(size: 20, weight: .black, design: .monospaced)).blockShadow(2)
+                    Text("LAUNCHER").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(Palette.lime).blockShadow(1)
                 }
             }.padding(.horizontal, 12).padding(.bottom, 27)
 
@@ -257,12 +325,15 @@ struct LauncherView: View {
                             Image(systemName: page.icon).frame(width: 19)
                             Text(page.rawValue)
                             Spacer()
-                            if model.page == page { Circle().fill(Palette.lime).frame(width: 5, height: 5) }
+                            if model.page == page { Rectangle().fill(Palette.lime).frame(width: 6, height: 6) }
                         }
                         .font(.system(size: 14, weight: model.page == page ? .semibold : .medium))
                         .padding(.horizontal, 12).frame(height: 41)
                         .foregroundStyle(model.page == page ? Palette.lime : Palette.muted)
                         .background(model.page == page ? Palette.lime.opacity(0.10) : .clear, in: RoundedRectangle(cornerRadius: 9))
+                        .overlay(alignment: .leading) {
+                            if model.page == page { Rectangle().fill(Palette.grass).frame(width: 3, height: 18) }
+                        }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -282,13 +353,19 @@ struct LauncherView: View {
             }.buttonStyle(.plain)
         }
         .padding(.horizontal, 15).padding(.top, 22).padding(.bottom, 16)
-        .background(Palette.ink.opacity(0.67))
+        .background {
+            VStack(spacing: 0) {
+                Palette.grass.frame(height: 4)
+                Palette.grassDark.frame(height: 3)
+                PixelTexture(base: Palette.ink.opacity(0.67), pixel: 9, strength: 0.04)
+            }
+        }
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.border).frame(width: 1) }
     }
 
     private var topbar: some View {
         HStack(spacing: 12) {
-            Text(model.page.rawValue).font(.system(size: 16, weight: .semibold))
+            Text(model.page.rawValue.uppercased()).font(.system(size: 14, weight: .black, design: .monospaced)).tracking(1.5).blockShadow(1.5)
             Spacer()
             if model.loading { ProgressView().controlSize(.small).accessibilityLabel("Cargando") }
             if !model.instances.isEmpty {
@@ -309,7 +386,7 @@ struct LauncherView: View {
 
     private func heading(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 34, weight: .bold)).tracking(-1.1).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 30, weight: .black, design: .monospaced)).blockShadow(3).accessibilityAddTraits(.isHeader)
             Text(detail).font(.system(size: 14)).foregroundStyle(Palette.muted)
         }
     }
@@ -329,7 +406,7 @@ struct LauncherView: View {
                     Label("MINECRAFT JAVA", systemImage: "cube")
                         .font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.6).foregroundStyle(Palette.lime)
                     Text(model.instance?.name ?? "Elige tu instancia")
-                        .font(.system(size: 43, weight: .bold)).tracking(-1.5).lineLimit(1).minimumScaleFactor(0.64)
+                        .font(.system(size: 40, weight: .black, design: .monospaced)).blockShadow(3).lineLimit(1).minimumScaleFactor(0.64)
                         .accessibilityAddTraits(.isHeader)
                     if let instance = model.instance {
                         Text([instance.version, instance.loaderName, instance.loaderVersion].compactMap { $0 }.joined(separator: "  ·  "))
@@ -337,6 +414,7 @@ struct LauncherView: View {
                     }
                 }.padding(24)
             }
+            .overlay(alignment: .top) { VStack(spacing: 0) { Palette.grass.frame(height: 5); Palette.grassDark.frame(height: 3) } }
             .frame(height: 245).clipShape(RoundedRectangle(cornerRadius: 21))
             .overlay { RoundedRectangle(cornerRadius: 21).strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
 
@@ -364,6 +442,15 @@ struct LauncherView: View {
                         .disabled(!model.canPlay)
                 }.modifier(Panel())
             }
+            if !model.duplicateMods.isEmpty {
+                HStack {
+                    Label("Hay mods duplicados en esta instancia; el juego puede fallar.", systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.yellow)
+                    Spacer()
+                    Button("Arreglar") { model.fixDuplicates() }.buttonStyle(LauncherButton())
+                        .disabled(model.phase.busy || model.action != nil || model.loading)
+                }.modifier(Panel(padding: 12))
+            }
             if !model.loading && !model.prismInstalled {
                 warning("Prism Launcher no está en la carpeta Aplicaciones.")
             } else if !model.loading && !model.account {
@@ -378,7 +465,7 @@ struct LauncherView: View {
     private func metric(_ label: String, value: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(label, systemImage: icon).font(.system(size: 12, weight: .medium)).foregroundStyle(Palette.muted)
-            Text(value).font(.system(size: 18, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.system(size: 18, weight: .black, design: .monospaced)).blockShadow(1.5).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }.frame(maxWidth: .infinity, alignment: .leading).modifier(Panel())
     }
 
@@ -431,6 +518,17 @@ struct LauncherView: View {
                             .disabled(model.phase.busy || model.action != nil || model.loading)
                     }
                 }
+            }
+            let duplicates = model.duplicateMods
+            if !duplicates.isEmpty {
+                HStack(spacing: 12) {
+                    Label("Mods duplicados: \(duplicates.map(\.url.lastPathComponent).joined(separator: ", "))",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.yellow).lineLimit(2)
+                    Spacer()
+                    Button("Arreglar") { model.fixDuplicates() }.buttonStyle(LauncherButton(primary: true))
+                        .disabled(model.phase.busy || model.action != nil || model.loading)
+                }.modifier(Panel(padding: 12))
             }
             if model.mods.count > 8 {
                 HStack(spacing: 10) {
@@ -594,7 +692,7 @@ struct LauncherView: View {
 
     private func sectionTitle(_ title: String, count: Int) -> some View {
         HStack(spacing: 8) {
-            Text(title).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text(title).font(.system(size: 16, weight: .black, design: .monospaced)).blockShadow(1.5).accessibilityAddTraits(.isHeader)
             Text(String(count)).font(.system(size: 11, weight: .semibold, design: .monospaced))
                 .foregroundStyle(Palette.muted).monospacedDigit().padding(.horizontal, 6).padding(.vertical, 3)
                 .background(.white.opacity(0.06), in: Capsule())

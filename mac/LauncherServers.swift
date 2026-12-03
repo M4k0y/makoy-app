@@ -216,11 +216,18 @@ enum ServerDisk {
         }
         struct Versions: Decodable { let versions: [String] }
         let all: Versions = try await json(URL(string: "https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/neoforge")!)
-        let parts = game.split(separator: ".")
-        guard parts.count >= 2, parts[0] == "1", Int(parts[1]).map({ $0 >= 20 }) == true, game != "1.20.1" else {
-            throw LauncherError("NeoForge solo existe desde Minecraft 1.20.2; para 1.20.1 usa Forge.")
+        let parts = game.split(separator: ".").map(String.init)
+        let prefix: String
+        if parts.first == "1" {
+            guard parts.count >= 2, Int(parts[1]).map({ $0 >= 20 }) == true, game != "1.20.1" else {
+                throw LauncherError("NeoForge solo existe desde Minecraft 1.20.2; para 1.20.1 usa Forge.")
+            }
+            prefix = "\(parts[1]).\(parts.count > 2 ? parts[2] : "0")."
+        } else {
+            // Desde 26.1 NeoForge copia la versión del juego: 26.3 → 26.3.0.x
+            guard parts.count >= 2 else { throw LauncherError("Versión de Minecraft no reconocida.") }
+            prefix = "\(parts[0]).\(parts[1]).\(parts.count > 2 ? parts[2] : "0")."
         }
-        let prefix = "\(parts[1]).\(parts.count > 2 ? String(parts[2]) : "0")."
         guard let build = all.versions.last(where: { $0.hasPrefix(prefix) && !$0.contains("-") }) else {
             throw LauncherError("NeoForge no ofrece una versión estable para Minecraft \(game).")
         }

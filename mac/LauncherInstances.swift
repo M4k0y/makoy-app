@@ -27,16 +27,17 @@ enum InstanceBuilder {
         }
     }
 
-    static func create(name: String, game: String, loader: String, ram: Int) async throws -> String {
+    static func create(name: String, game: String, loader: String, ram: Int, build known: String? = nil) async throws -> String {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, clean.count <= 60, !clean.hasPrefix("."), !clean.contains("/"), !clean.contains(":"),
               !clean.contains("\\"), !clean.contains(where: { $0.isNewline }) else {
             throw LauncherError("Pon un nombre de instancia sin barras ni dos puntos.")
         }
-        guard game.range(of: #"^[0-9]+(\.[0-9]+){1,2}$"#, options: .regularExpression) != nil else {
+        guard game.range(of: #"^[0-9A-Za-z][0-9A-Za-z.\-_ ]{0,40}$"#, options: .regularExpression) != nil else {
             throw LauncherError("Elige una versión de Minecraft válida.")
         }
-        let build = try await loaderVersion(loader, game: game)
+        let build: String
+        if let known { build = known } else { build = try await loaderVersion(loader, game: game) }
         return try await LauncherDisk.work {
             let defaults = try? Prism.values(Prism.data.appendingPathComponent("prismlauncher.cfg"))
             let base = URL(fileURLWithPath: defaults?["InstanceDir"] ?? "instances", isDirectory: true,
@@ -53,6 +54,10 @@ enum InstanceBuilder {
             try fm.createDirectory(at: stage.appendingPathComponent(".minecraft/mods"), withIntermediateDirectories: true)
             defer { try? fm.removeItem(at: stage) }
             var components: [[String: Any]] = [["uid": "net.minecraft", "version": game, "important": true]]
+            if loader == "fabric" || loader == "quilt" {
+                // Igual que las instancias que crea Prism: la capa de nombres de Fabric va fijada a la versión del juego.
+                components.append(["uid": "net.fabricmc.intermediary", "version": game, "dependencyOnly": true])
+            }
             if !loader.isEmpty { components.append(["uid": uid(loader), "version": build, "important": true]) }
             let pack = try JSONSerialization.data(withJSONObject: ["formatVersion": 1, "components": components], options: [.prettyPrinted, .sortedKeys])
             try pack.write(to: stage.appendingPathComponent("mmc-pack.json"), options: .atomic)

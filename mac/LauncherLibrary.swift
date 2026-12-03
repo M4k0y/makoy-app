@@ -21,6 +21,50 @@ enum MacMemory {
     static var options: [Int] { stride(from: 2048, through: maxMB, by: 1024).map { $0 } }
 }
 
+/// Lee el ID interno de un .jar (Fabric, Quilt, Forge o NeoForge) para reconocer el mismo mod aunque cambie el nombre del archivo.
+enum ModIdentity {
+    private static let ignored: Set<String> = ["minecraft", "java", "forge", "neoforge", "fabricloader", "quilt_loader", "mixinextras"]
+
+    static func ids(_ url: URL) -> Set<String> {
+        func entry(_ path: String) -> String? {
+            guard let listing = try? LauncherDisk.command("/usr/bin/unzip", ["-l", url.path, path]),
+                  let row = String(data: listing, encoding: .utf8)?.split(separator: "\n").dropFirst(3).first,
+                  let size = Int(row.split(whereSeparator: \.isWhitespace).first ?? ""), size <= 1_048_576,
+                  let data = try? LauncherDisk.command("/usr/bin/unzip", ["-p", url.path, path]) else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        var found = Set<String>()
+        if let text = entry("fabric.mod.json"), let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+           let id = json["id"] as? String { found.insert(id) }
+        if let text = entry("quilt.mod.json"), let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+           let id = (json["quilt_loader"] as? [String: Any])?["id"] as? String { found.insert(id) }
+        for path in ["META-INF/mods.toml", "META-INF/neoforge.mods.toml"] {
+            guard let text = entry(path) else { continue }
+            // Solo los bloques [[mods]]: las dependencias también llevan modId.
+            for block in text.components(separatedBy: "[[").filter({ $0.hasPrefix("mods]]") }) {
+                if let match = block.range(of: #"modId\s*=\s*["']([^"']+)["']"#, options: .regularExpression) {
+                    let line = String(block[match])
+                    if let value = line.split(whereSeparator: { $0 == "\"" || $0 == "'" }).dropFirst().first { found.insert(String(value)) }
+                }
+            }
+        }
+        return found.subtracting(ignored)
+    }
+
+    /// IDs de cada .jar de la carpeta (activos y desactivados).
+    static func index(_ folder: URL) -> [URL: Set<String>] {
+        let files = (try? LauncherDisk.children(folder)) ?? []
+        return files.reduce(into: [:]) { result, url in
+            let name = url.lastPathComponent.lowercased()
+            if name.hasSuffix(".jar") || name.hasSuffix(".jar.disabled") { result[url] = ids(url) }
+        }
+    }
+
+    static func taken(_ index: [URL: Set<String>], except: Set<URL> = []) -> Set<String> {
+        index.filter { !except.contains($0.key) }.values.reduce(into: Set<String>()) { $0.formUnion($1) }
+    }
+}
+
 struct LauncherThumbnail: @unchecked Sendable {
     // CGImage is immutable. AppKit wraps it on the main actor.
     let image: CGImage
@@ -189,6 +233,7 @@ struct LocalMod: Identifiable, Sendable {
     let name: String
     let version: String
     let icon: Data?
+    var ids: Set<String> = []
     var id: URL { url }
     var enabled: Bool { url.pathExtension.lowercased() == "jar" }
 
@@ -230,9 +275,28 @@ struct LocalMod: Identifiable, Sendable {
             let fallback = String(name.dropLast(lower.hasSuffix(".disabled") ? 13 : 4))
             let icon = metadata?.icon.flatMap(entry)
             return LocalMod(url: url, name: metadata?.name ?? metadata?.id ?? fallback,
-                            version: metadata?.version ?? "Versión sin identificar", icon: icon)
+                            version: metadata?.version ?? "Versión sin identificar", icon: icon, ids: ModIdentity.ids(url))
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
+
+    /// Copias del mismo mod (mismo ID interno). Se queda la activa con la versión más alta; el resto sobra.
+    static func duplicates(_ mods: [LocalMod]) -> [LocalMod] {
+        var groups: [String: [LocalMod]] = [:]
+        for mod in mods { for id in mod.ids { groups[id, default: []].append(mod) } }
+        var extra: [URL: LocalMod] = [:]
+        for group in groups.values where group.count > 1 {
+            let keep = group.max { a, b in
+                if a.enabled != b.enabled { return !a.enabled }
+                let order = a.version.compare(b.version, options: .numeric)
+                if order != .orderedSame { return order == .orderedAscending }
+                return (a.modified ?? .distantPast) < (b.modified ?? .distantPast)
+            }
+            for mod in group where mod.url != keep?.url { extra[mod.url] = mod }
+        }
+        return extra.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    var modified: Date? { try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
 
     func trash() throws {
         try LauncherDisk.fm.trashItem(at: url, resultingItemURL: nil)

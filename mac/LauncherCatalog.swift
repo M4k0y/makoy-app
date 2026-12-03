@@ -174,6 +174,7 @@ extension Modrinth {
         try fm.createDirectory(at: stage, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: stage) }
         var pending: [(source: URL, target: URL, old: URL?)] = []
+        let present = kind == .mod ? ModIdentity.index(folder) : [:]
         var names = Set<String>()
         for release in plan {
             let options = release.files.filter { $0.filename.lowercased().hasSuffix("." + kind.suffix) }
@@ -187,8 +188,14 @@ extension Modrinth {
             let source = stage.appendingPathComponent(UUID().uuidString)
             let name = file.filename + (old?.pathExtension == "disabled" ? ".disabled" : "")
             try await VerifiedDownload.fetch(file.url, hashes: file.hashes, to: source, using: session)
+            if kind == .mod {
+                // Mismo mod ya presente con otro nombre (instalado a mano o por un modpack): se omite.
+                let taken = ModIdentity.taken(present, except: Set([old].compactMap { $0 }))
+                if !ModIdentity.ids(source).isDisjoint(with: taken) { continue }
+            }
             pending.append((source, folder.appendingPathComponent(name), old))
         }
+        guard !pending.isEmpty else { return [] }
         guard Set(try files(in: folder, kind: kind).map(\.url)) == Set(before.map(\.url)),
               try await identify(before) == installed else { throw LauncherError("Los archivos del destino han cambiado.") }
         try validate()

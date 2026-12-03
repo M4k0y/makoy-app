@@ -89,9 +89,18 @@ class InicioTests(unittest.TestCase):
         self.assertEqual(argv[argv.index("-s") + 1], "read-only")
         self.assertIn("Prepara un borrador", argv[-1])
 
+    def test_sede_history_reuses_status_and_limits_returned_fields(self):
+        order = {"id": "test", "trabajador": "agencia", "estado": "hecho", "t": 1,
+                 "fin": "03-12 12:00", "texto": "Contenido privado del encargo"}
+        with patch.object(sede, "_actualizar_encargos", return_value=[order]) as consolidate:
+            result = self.client.get("/api/sede/encargos")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json(), [{key: value for key, value in order.items() if key != "texto"}])
+        consolidate.assert_called_once_with()
+
     def test_friend_cannot_use_new_routes(self):
         friend = {"x-role": "friend"}
-        for path in ("/api/sede/foco", "/api/sede/trabajadores", "/api/sede/cerebro",
+        for path in ("/api/sede/foco", "/api/sede/trabajadores", "/api/sede/cerebro", "/api/sede/encargos",
                      "/api/mac/studio/ecosistema", "/api/mac/studio/musica", "/api/mac/studio/repos",
                      "/api/mac/studio/juego", "/api/caja/cuentas"):
             self.assertEqual(self.client.get(path, headers=friend).status_code, 403, path)

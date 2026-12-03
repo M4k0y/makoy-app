@@ -5,7 +5,7 @@ struct LauncherHeading: View {
     let subtitle: String
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 34, weight: .bold)).tracking(-1.1)
+            Text(title).font(.system(size: 30, weight: .black, design: .monospaced)).blockShadow(3)
             Text(subtitle).font(.callout).foregroundStyle(Palette.muted)
         }.accessibilityAddTraits(.isHeader)
     }
@@ -285,8 +285,10 @@ struct DiscoverPage: View {
         selected = nil
         run("Instalando \(hit.title)…") {
             if type == .modpack {
+                let existed = try PackImport.managedInstances().contains { (try? PackImport.source($0))?.0 == hit.id }
                 let name = try await PackImport.install(hit, release: release)
-                return "Instancia creada en Prism. \(name)"
+                return existed ? "\(name) actualizado en su misma instancia. Tus mundos se conservan y la versión anterior está en la Papelera."
+                    : "Instancia creada en Prism: \(name)."
             }
             guard let destination else { throw LauncherError("Elige un destino compatible.") }
             let result = try await model.modrinth.installCatalog([release], kind: type, folder: destination,
@@ -347,8 +349,8 @@ struct DiscoverPage: View {
                     .max(by: { $0.date_published < $1.date_published }) else { return "No hay una versión estable más reciente." }
             let hit = ModrinthHit(project_id: project, title: pack.name, description: "", icon_url: nil,
                                  client_side: nil, author: nil, downloads: nil)
-            let name = try await PackImport.install(hit, release: fresh)
-            return "Actualización instalada en una instancia nueva. \(name)"
+            let name = try await PackImport.install(hit, release: fresh, replacing: pack)
+            return "\(name) actualizado en su misma instancia. Tus mundos se conservan y la versión anterior está en la Papelera."
         }
     }
 }

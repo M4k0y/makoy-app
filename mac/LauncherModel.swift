@@ -2,11 +2,12 @@ import AppKit
 import SwiftUI
 
 enum LauncherPage: String, CaseIterable, Identifiable {
-    case play = "Jugar", discover = "Descubrir", servers = "Servidores", mods = "Mods", worlds = "Mundos", captures = "Capturas", settings = "Ajustes"
+    case play = "Jugar", versions = "Versiones", discover = "Descubrir", servers = "Servidores", mods = "Mods", worlds = "Mundos", captures = "Capturas", settings = "Ajustes"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .play: return "play.fill"
+        case .versions: return "square.stack.3d.up"
         case .discover: return "magnifyingglass"
         case .servers: return "server.rack"
         case .mods: return "puzzlepiece.extension"
@@ -23,7 +24,9 @@ final class LauncherModel: ObservableObject {
         case ready = "Listo para jugar", preparing = "Preparando…", opening = "Abriendo…", running = "En juego", closed = "Cerrado"
         var busy: Bool { self == .preparing || self == .opening || self == .running }
     }
-    @Published var page: LauncherPage = .play
+    @Published var page: LauncherPage = UserDefaults.standard.string(forKey: "lastPage").flatMap(LauncherPage.init(rawValue:)) ?? .play {
+        didSet { UserDefaults.standard.set(page.rawValue, forKey: "lastPage") }
+    }
     @Published var instances: [PrismInstance] = []
     @Published var selectedID = UserDefaults.standard.string(forKey: "lastInstance") ?? ""
     @Published var prismInstalled = false
@@ -43,6 +46,8 @@ final class LauncherModel: ObservableObject {
     @Published var closePrompt = false
     @Published var ram = 3072.0
     @Published var elapsed = 0
+    @Published var catalog: VersionCatalog?
+    @Published var catalogFailed = false
 
     let modrinth = Modrinth()
     var instance: PrismInstance? { instances.first { $0.id == selectedID } }
@@ -80,6 +85,58 @@ final class LauncherModel: ObservableObject {
         guard let instance else { return 0 }
         let local = history[instance.id]?.seconds ?? 0
         return max(instance.seconds, local) + (activeID == instance.id ? elapsed : 0)
+    }
+
+    var canSwitch: Bool { prismInstalled && !phase.busy && action == nil && !loading }
+
+    /// La instancia que ya tienes para esa versión y cargador (la última jugada si hay varias).
+    func instance(game: String, loader: String) -> PrismInstance? {
+        instances.filter { $0.version == game && ($0.loader ?? "") == loader }
+            .max { ($0.lastPlayed ?? .distantPast) < ($1.lastPlayed ?? .distantPast) }
+    }
+
+    func loadCatalog(force: Bool = false) async {
+        guard force || catalog == nil else { return }
+        catalogFailed = false
+        do { catalog = try await PrismMeta.catalog() }
+        catch { catalogFailed = true }
+    }
+
+    /// Cambia a esa versión: reutiliza la instancia si existe; si no, la crea en Prism. Después lanza el juego.
+    func playVersion(_ game: String, loader: String, gameMode: Bool) {
+        guard canSwitch else { return }
+        let name = (InstanceBuilder.loaders.first { $0.id == loader }?.name ?? "Vanilla") + " " + game
+        Task {
+            var target = instance(game: game, loader: loader)
+            if target == nil {
+                guard let build = catalog?.build(loader, game) else { failure = "Esa combinación no está disponible."; return }
+                action = "Preparando \(name)…"
+                do {
+                    let ram = min(MacMemory.maxMB, loader.isEmpty ? 3072 : 4096)
+                    let taken = Set(instances.map { $0.name.lowercased() })
+                    var unique = name, n = 2
+                    while taken.contains(unique.lowercased()) { unique = "\(name) (\(n))"; n += 1 }
+                    let id = try await InstanceBuilder.create(name: unique, game: game, loader: loader, ram: ram, build: build)
+                    instances = try await LauncherDisk.work { try Prism.instances() }
+                    target = instances.first { $0.id == id }
+                } catch {
+                    action = nil
+                    failure = launcherMessage(error)
+                    return
+                }
+                action = nil
+            }
+            guard let target else { return }
+            if target.id != selectedID {
+                selectedID = target.id
+                UserDefaults.standard.set(target.id, forKey: "lastInstance")
+                results = nil; modUpdates = nil; query = ""; mods = []; worlds = []; captures = []
+                phase = .ready
+                await refresh()
+            }
+            notice = "\(target.name): la primera vez Prism descarga el juego y Java, puede tardar unos minutos."
+            play(gameMode: gameMode)
+        }
     }
 
     func select(_ id: String) {
@@ -215,6 +272,25 @@ final class LauncherModel: ObservableObject {
                                          unknown: self.modUpdates?.unknown ?? 0)
             self.notice = count == 1 ? "Se ha actualizado 1 mod. La versión anterior está en la Papelera."
                 : "Se han actualizado \(count) mods. Las versiones anteriores están en la Papelera."
+        }
+    }
+
+    var duplicateMods: [LocalMod] { LocalMod.duplicates(mods) }
+
+    /// Envía a la Papelera las copias sobrantes del mismo mod (se queda la activa con la versión más alta).
+    func fixDuplicates() {
+        guard !phase.busy else { return }
+        let extra = duplicateMods
+        guard !extra.isEmpty else { return }
+        operate("Quitando mods duplicados…") { instance in
+            self.mods = try await LauncherDisk.work {
+                guard Prism.java(in: instance) == nil else { throw LauncherError("Cierra Minecraft antes de cambiar los mods.") }
+                for mod in extra { try mod.trash() }
+                return try LocalMod.scan(instance)
+            }
+            self.modUpdates = nil
+            self.notice = extra.count == 1 ? "Se ha quitado 1 copia duplicada (está en la Papelera)."
+                : "Se han quitado \(extra.count) copias duplicadas (están en la Papelera)."
         }
     }
 
@@ -420,7 +496,7 @@ final class LauncherModel: ObservableObject {
                         if missed >= 2 { finish(instance); await refresh() }
                     } else if phase == .opening, let openingAt {
                         let time = Date().timeIntervalSince(openingAt)
-                        if (time > 5 && (launchCode ?? 0) != 0) || time > 180 {
+                        if (time > 5 && (launchCode ?? 0) != 0) || time > 600 {
                             finish(instance)
                             failure = "No se detectó Minecraft. Revisa la conexión y el aviso de Prism. Puede que necesite descargar archivos o renovar el inicio de sesión."
                         }

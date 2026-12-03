@@ -103,7 +103,18 @@ def studio(d):  # mesa de mezclas: tres faders con su botón
         d.ellipse(k(x - 70, y - 70, x + 70, y + 70), fill=(14, 14, 16, 255), outline=BLANCO, width=W)
 
 
-APPS = {"Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
+def launcher(d):  # bloque isométrico: cara superior maciza y aristas de trazo redondeado
+    c, r = 512, 236
+    dx, dy = r * math.cos(math.radians(30)), r * math.sin(math.radians(30))
+    top, tl, tr = (c, c - r), (c - dx, c - dy), (c + dx, c - dy)
+    mid, bl, br, bot = (c, c), (c - dx, c + dy), (c + dx, c + dy), (c, c + r)
+    d.polygon([k(*top), k(*tr), k(*mid), k(*tl)], fill=BLANCO)
+    linea(d, [k(*tl), k(*top), k(*tr), k(*br), k(*bot), k(*bl), k(*tl)], W)
+    linea(d, [k(*mid), k(*bot)], W)
+    linea(d, [k(*tl), k(*mid), k(*tr)], W)
+
+
+APPS = {"Launcher": launcher, "Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
         "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir, "Studio": studio}
 
 
