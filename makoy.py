@@ -14,7 +14,6 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
 from fastapi import File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -154,7 +153,10 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
     FORMATS = {"9:16": (1080, 1920), "1:1": (1080, 1080), "16:9": (1920, 1080)}
 
     def best_start(wav, dur, bpm, first_beat_ms):
-        import essentia.standard as es
+        import numpy as np
+        from analysis import essentia_standard
+
+        es = essentia_standard()
         st, sr, *_ = es.AudioLoader(filename=str(wav))()
         _, short, _, _ = es.LoudnessEBUR128(sampleRate=sr, hopSize=0.1)(st.astype(np.float32))
         win = int(dur / 0.1)
@@ -290,7 +292,10 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
         voc = (d.get("files", {}).get("stems") or {}).get("vocals")
         if not voc:
             raise HTTPException(400, "Este tema no tiene stem de voz: sepáralo antes en 4 o 6 stems, o en acapella.")
-        import essentia.standard as es
+        import numpy as np
+        from analysis import essentia_standard
+
+        es = essentia_standard()
         audio = es.MonoLoader(filename=str(LIBRARY / voc), sampleRate=44100)()
         pitch, conf = es.PitchMelodia(sampleRate=44100)(es.EqualLoudness()(audio))
         voiced = (pitch > 70) & (pitch < 1200)

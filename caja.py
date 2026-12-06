@@ -32,7 +32,7 @@ PLAN_ACCIONES = (
 
 
 def plan_emergencia(movimientos, hoy=None):
-    inicio, limite, meta = date(2026, 12, 2), date(2026, 12, 5), 25000
+    inicio, limite, meta = date(2026, 12, 6), date(2027, 1, 1), 25000  # objetivo de diciembre: 250 €
     zona = ZoneInfo("Europe/Madrid")
     hoy = hoy or datetime.now(zona).date()
     total = sum(item["centimos"] for item in movimientos if item.get("tipo") == "Ingreso"

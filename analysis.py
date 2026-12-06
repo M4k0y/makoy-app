@@ -1,13 +1,6 @@
 """Análisis musical de un WAV con Essentia: BPM, tonalidad, loudness, afinación, forma de onda."""
 from collections import Counter
 
-import numpy as np
-import essentia
-import essentia.standard as es
-
-essentia.log.warningActive = False
-essentia.log.infoActive = False
-
 SR = 44100
 SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
@@ -46,7 +39,20 @@ def compatible_keys(code: str) -> list[dict]:
     return [{"camelot": c, "key": camelot_to_key(c), "why": why} for c, why in codes]
 
 
+def essentia_standard():
+    """Carga el motor de audio solo cuando lo necesita alguna operación."""
+    import essentia
+    import essentia.standard as es
+
+    essentia.log.warningActive = False
+    essentia.log.infoActive = False
+    return es
+
+
 def analyze(path: str) -> dict:
+    import numpy as np
+
+    es = essentia_standard()
     stereo, sr, channels, *_ = es.AudioLoader(filename=path)()
     if sr != SR:
         stereo = np.stack([es.Resample(inputSampleRate=sr, outputSampleRate=SR)(stereo[:, c]) for c in range(2)], axis=1)
@@ -125,6 +131,9 @@ if __name__ == "__main__":
 def detect_chords(paths, bpm: float, first_beat_ms: float) -> dict:
     """Acordes por compás (Essentia ChordsDetection sobre HPCP) y el loop de 4 compases que más se repite.
     `paths`: uno o varios WAV que se suman (p. ej. stems de bajo + otros, sin batería ni voz)."""
+    import numpy as np
+
+    es = essentia_standard()
     mono = None
     for p in paths:
         a = es.MonoLoader(filename=p, sampleRate=SR)()

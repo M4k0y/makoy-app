@@ -171,14 +171,15 @@ func minecraftAbierto() -> Bool {
 }
 
 func juegoAbierto() -> Juego? {
-    if rutaDmhost() == nil, minecraftAbierto() {
+    let dmhost = rutaDmhost()
+    if dmhost == nil, minecraftAbierto() {
         let app = home.appendingPathComponent("Applications/Makoy Launcher.app").path
         MedidorFPS.shared.iniciar()
         return Juego(app: app, tid: nil, fps: MedidorFPS.shared.fps, verFPS: MedidorFPS.shared.fps != nil)
     }
-    if MedidorFPS.shared.fps != nil || true { MedidorFPS.shared.parar() }
+    MedidorFPS.shared.parar()
     // sin lanzar `ps`: se recorren los procesos con libproc (mucho más barato)
-    guard let l = rutaDmhost(), let r = l.range(of: ".app/Contents/MacOS/dmhost") else { return nil }
+    guard let l = dmhost, let r = l.range(of: ".app/Contents/MacOS/dmhost") else { return nil }
     let app = String(l[..<r.lowerBound]) + ".app"
     var tid: String?
     if let d = try? Data(contentsOf: URL(fileURLWithPath: app + "/Contents/Info.plist")),

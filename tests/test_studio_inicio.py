@@ -186,16 +186,16 @@ class InicioTests(unittest.TestCase):
 
     def test_caja_plan_uses_only_cash_in_window_and_shows_deadline(self):
         movimientos = [
-            {"tipo": "Ingreso", "centimos": 9900, "fecha": "2026-12-03"},
-            {"tipo": "Gasto", "centimos": 400, "fecha": "2026-12-03"},
-            {"tipo": "Ingreso", "centimos": 900, "fecha": "2026-12-05"},
+            {"tipo": "Ingreso", "centimos": 9900, "fecha": "2026-12-08"},
+            {"tipo": "Gasto", "centimos": 400, "fecha": "2026-12-08"},
+            {"tipo": "Ingreso", "centimos": 900, "fecha": "2027-01-01"},
         ]
         with patch.object(caja, "db_read", side_effect=[movimientos, [], []]):
             cuentas = self.client.get("/api/caja/cuentas").json()
             self.assertEqual(cuentas["plan"]["total"], 9900)
             self.assertEqual(cuentas["resumen"]["2026-12"], {
-                "ingreso": 10800, "gasto": 400, "beneficio": 10400, "recurrente": 0,
+                "ingreso": 9900, "gasto": 400, "beneficio": 9500, "recurrente": 0,
             })
-        plan = caja.plan_emergencia(movimientos, date(2026, 12, 3))
-        self.assertEqual((plan["total"], plan["faltan"], plan["ritmo"]), (9900, 15100, 7550))
-        self.assertEqual(caja.plan_emergencia(movimientos, date(2026, 12, 5))["ritmo"], None)
+        plan = caja.plan_emergencia(movimientos, date(2026, 12, 8))
+        self.assertEqual((plan["total"], plan["faltan"], plan["ritmo"]), (9900, 15100, 630))
+        self.assertEqual(caja.plan_emergencia(movimientos, date(2027, 1, 1))["ritmo"], None)

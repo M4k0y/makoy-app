@@ -74,12 +74,22 @@ def _log_juego(tid):
     p = LOGS / f"{tid}.log"
     info = {"fps": None, "frame": None, "log_at": None, "error": None, "ultima": None}
     try:
-        info["log_at"] = int(p.stat().st_mtime)
-        with open(p, "rb") as f:
-            f.seek(0, 2); f.seek(max(0, f.tell() - 200_000))
-            txt = f.read().decode("utf-8", "replace")
+        st = p.stat()
+        info["log_at"] = int(st.st_mtime)
+        identidad = (st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns)
+        return _resumen_log_juego(p, identidad, info["log_at"]).copy()
     except OSError:
         return info
+
+
+@lru_cache(maxsize=32)
+def _resumen_log_juego(p, identidad, log_at):
+    # La identidad y el estado del archivo invalidan el resumen al editarlo o rotarlo.
+    _, _, tamano, _, _ = identidad
+    with p.open("rb") as f:
+        f.seek(max(0, tamano - 200_000))
+        txt = f.read(200_000).decode("utf-8", "replace")
+    info = {"fps": None, "frame": None, "log_at": log_at, "error": None, "ultima": None}
     m = None
     for m in FPS.finditer(txt):
         pass
@@ -396,7 +406,7 @@ def gestor():
                 builds.append({"juego": d.name, "ultima": ult[-1][:220] if ult else "", "at": int(b.stat().st_mtime)})
             except OSError:
                 pass
-    return {"corriendo": bool(mac._procesos(["gestor_juegos.py"])),
+    return {"corriendo": bool(mac._procesos(["gestor_juegos.py"], para_panel=True)),
             "pendientes": [n(x) for x in est.get("pendientes", [])], "probar": [n(x) for x in est.get("probar", [])],
             "hechos": {n(k): v for k, v in (est.get("hechos") or {}).items()}, "malos": [os.path.basename(k) for k in (est.get("malos") or {})],
             "pruebas_estado": {n(k): v for k, v in (est.get("pruebas") or {}).items()},

@@ -1,7 +1,10 @@
 """Análisis técnico de una mezcla y comparación con una referencia, con consejos para FL Studio."""
 import numpy as np
-import essentia.standard as es
 from scipy.signal import welch
+
+from analysis import essentia_standard
+
+es = essentia_standard()
 
 SR = 44100
 TARGET = -14.0  # nivel al que se igualan ambas pistas para comparar el tono

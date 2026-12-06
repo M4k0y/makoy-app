@@ -272,5 +272,12 @@ $("#favorites").onclick = event => {
   renderGames();
 };
 $("#refresh").onclick = () => refresh(true);
-refresh(true);
-setInterval(refresh, 8000);
+let refreshTimer;
+function syncRefresh() {
+  clearInterval(refreshTimer);
+  if (document.visibilityState === "hidden") return;
+  refresh();
+  refreshTimer = setInterval(refresh, 8000);
+}
+document.addEventListener("visibilitychange", syncRefresh);
+syncRefresh();

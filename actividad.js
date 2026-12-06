@@ -157,13 +157,17 @@
     }
   });
 
-  async function refrescar() {
-    if (!document.hidden) await actualizar();
-    setTimeout(refrescar, 3000);
+  let sondeo;
+  function programarSondeo(inmediato) {
+    clearTimeout(sondeo);
+    if (document.visibilityState === "hidden") return;
+    sondeo = setTimeout(async () => {
+      if (document.visibilityState === "hidden") return;
+      await actualizar();
+      programarSondeo(false);
+    }, inmediato ? 0 : 3000);
   }
 
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) actualizar();
-  });
-  refrescar();
+  document.addEventListener("visibilitychange", () => programarSondeo(true));
+  programarSondeo(true);
 })();

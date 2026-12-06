@@ -113,10 +113,31 @@ def _disco(path):
         return None
 
 
-def _procesos(nombres):
+_ps_lock = threading.Lock()
+_ps_estado = (0.0, "")
+
+
+def _leer_ps():
+    return subprocess.run(
+        ["ps", "-axo", "pid=,etime=,command="],
+        capture_output=True, text=True, timeout=5,
+    ).stdout
+
+
+def _ps_para_panel():
+    global _ps_estado
+    with _ps_lock:
+        vence, salida = _ps_estado
+        if time.monotonic() >= vence:
+            salida = _leer_ps()
+            _ps_estado = (time.monotonic() + 2, salida)
+        return salida
+
+
+def _procesos(nombres, *, para_panel=False):
     out = []
     try:
-        ps = subprocess.run(["ps", "-axo", "pid=,etime=,command="], capture_output=True, text=True, timeout=5).stdout
+        ps = _ps_para_panel() if para_panel else _leer_ps()
     except Exception:
         return out
     for line in ps.splitlines():
@@ -216,7 +237,7 @@ def _seg(t):
 def _compilaciones():
     """Progreso de cada compilación a partir de su build.log: paso, porcentaje del paso, ETA y últimas líneas."""
     out = []
-    for pr in _procesos(["build_ipa_from_nsp.py"]):
+    for pr in _procesos(["build_ipa_from_nsp.py"], para_panel=True):
         carpeta = Path(pr["args"].split(" -k ")[0].strip())
         info = {"juego": carpeta.name, "pid": pr["pid"], "total_s": _seg(pr["tiempo"]), "paso": None, "pasos": None,
                 "fase": None, "detalle": None, "pct_paso": None, "eta_s": None, "en_fase_s": None, "lineas": []}
@@ -295,7 +316,7 @@ def register(app, server_busy=lambda: True):
         except (OSError, ValueError):
             est = None
         return {"mac": _disco("/System/Volumes/Data") or _disco("/"), "ext": _disco(c["ext"]) if ext_ok else None,
-                "ext_conectado": ext_ok, "procesos": _procesos(c["procesos"]), "gestor_estado": est,
+                "ext_conectado": ext_ok, "procesos": _procesos(c["procesos"], para_panel=True), "gestor_estado": est,
                 "gestor_log": log, "ahora": int(time.time())}
 
     @app.get("/api/mac/archivos")
@@ -465,7 +486,7 @@ def register(app, server_busy=lambda: True):
     @app.get("/api/mac/modo-juego")
     def modo_estado(request: Request):
         _admin(request)
-        return {**_modo(), "memoria": _memoria(), "compilaciones": len(_procesos(["build_ipa_from_nsp.py"]))}
+        return {**_modo(), "memoria": _memoria(), "compilaciones": len(_procesos(["build_ipa_from_nsp.py"], para_panel=True))}
 
     @app.post("/api/mac/modo-juego")
     def modo(body: ModoIn, request: Request):

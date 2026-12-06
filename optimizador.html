@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <title>Optimizador · Makoy Corp</title>
+  <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
+  <style>
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px }
+    .stat { border: 1px solid var(--line); border-radius: 14px; padding: 14px }
+    .stat b { display: block; font-size: 1.7rem; letter-spacing: -.03em }
+    .stat.mal b { color: #ffb86b }
+    .procs { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .92rem }
+    .procs td { padding: 6px 4px; border-top: 1px solid var(--line) }
+    .procs td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+    .capa { margin-top: 22px }
+    .capa h3 { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; margin-bottom: 6px }
+    .acc { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line) }
+    .acc .grow { flex: 1; min-width: 0 }
+    .acc p { margin: 3px 0 0; color: var(--muted); font-size: .92rem }
+    .acc code { display: inline-block; margin-top: 6px; padding: 4px 8px; background: #000; border: 1px solid var(--line); border-radius: 8px; user-select: all }
+    .tag { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); margin-left: 6px; color: var(--muted) }
+    .tag.ok { color: #8fe3a5; border-color: #2f5a3b }
+    .primario { background: #fff; color: #000; border-color: #fff; font-weight: 650 }
+    pre { white-space: pre-wrap; font-size: .8rem; color: var(--muted); margin: 0 }
+  </style>
+  <script type="module" src="/app/optimizador/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div><p class="brand">Makoy Corp</p><h1>Optimizador</h1></div>
+      <button id="todo" class="primario" type="button">Aplicar todo lo recomendado</button>
+    </header>
+    <p id="notice" role="status"></p>
+    <div class="stack">
+      <section class="panel" aria-labelledby="diag-t">
+        <h2 id="diag-t">Estado del Mac</h2>
+        <div id="stats" class="stats"><p class="muted">Midiendo…</p></div>
+        <table class="procs"><tbody id="procs"></tbody></table>
+        <div id="frenados"></div>
+      </section>
+      <section class="panel" aria-labelledby="acc-t">
+        <h2 id="acc-t">Ajustes</h2>
+        <p class="muted">Cada cambio guarda una copia antes y se puede deshacer. Nada se borra: lo que sale va a la Papelera.</p>
+        <div id="acciones"></div>
+      </section>
+      <section class="panel" aria-labelledby="reg-t">
+        <h2 id="reg-t">Registro</h2>
+        <pre id="registro"></pre>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

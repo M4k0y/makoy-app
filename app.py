@@ -21,7 +21,6 @@ from pydantic import BaseModel
 import yt_dlp
 
 from analysis import SHARPS, analyze, camelot, compatible_keys, detect_chords, key_name
-from mixcheck import advise, measure
 from bloqueo import escribir_atomico
 from cerebro.eventos import registrar
 import mido
@@ -298,6 +297,7 @@ MOBILE_APPS = {
     "boveda": ("Bóveda", "/app/archivos"),
     "caja": ("Caja", "/app/caja"),
     "actividad": ("Actividad", "/actividad"),
+    "optimizador": ("Optimizador", "/app/optimizador"),
     "demos": ("Demos", "/demos"),
 }
 
@@ -733,6 +733,8 @@ def compare_job(job):
     folder: Path = job.pop("_folder")
     try:
         set_step(job, "measure", None, "Midiendo tu mezcla…")
+        from mixcheck import advise, measure
+
         mine_m = measure(str(folder / job["_mine"]))
         a = analyze(str(folder / job["_mine"]))
         info = {k: a[k] for k in ("bpm", "key", "key_short", "camelot")}
@@ -765,7 +767,7 @@ def master_job(job):
                    results=[mg.pcm24(str(out))])
         # Matchering limita a pico de muestra; dejamos el true peak a -1 dBTP para streaming
         import soundfile as sf
-        from mixcheck import true_peak
+        from mixcheck import advise, measure, true_peak
         data, sr = sf.read(str(out), dtype="float32")
         tp = true_peak(data)
         if tp > -1.0:
@@ -928,6 +930,8 @@ import descargas  # noqa: E402  Mac › Descargas con aria2 (RPC local con secre
 descargas.register(app)
 import comandos  # noqa: E402  Mac › Terminal: comandos con botón y recomendaciones
 comandos.register(app)
+import optimizador  # noqa: E402  Mac › Optimizador: arranque, temperatura, memoria, interfaz, cachés y archivos
+optimizador.register(app)
 import organizador  # noqa: E402  Mac › Organizar: analizar discos y ordenar carpetas por tipo
 organizador.register(app)
 
