@@ -121,6 +121,14 @@ def diagnostico():
             procs.append({"pid": int(parts[0]), "cpu": float(parts[1]), "ram": int(parts[2]) * 1024,
                           "nombre": _bonito(parts[3])})
     procs.sort(key=lambda x: -x["cpu"])
+    por_app = {}
+    for l in ps.splitlines():
+        parts = l.split(None, 3)
+        if len(parts) == 4:
+            m = re.search(r"/([^/]+)\.app/", parts[3])
+            k = m.group(1) if m else Path(parts[3].split()[0]).name
+            a = por_app.setdefault(k, {"nombre": k, "ram": 0, "cpu": 0.0, "procesos": 0})
+            a["ram"] += int(parts[2]) * 1024; a["cpu"] += float(parts[1]); a["procesos"] += 1
     _, therm = _run(["pmset", "-g", "therm"])
     return {
         "carga": float(carga.group(1)) if carga else None,
@@ -132,6 +140,7 @@ def diagnostico():
         "disco": mac._disco("/System/Volumes/Data"),
         "ext": mac._disco(mac.cfg()["ext"]) if Path(mac.cfg()["ext"]).is_dir() else None,
         "top": procs[:8],
+        "apps": sorted(por_app.values(), key=lambda a: -a["ram"])[:10],
     }
 
 
@@ -198,8 +207,30 @@ FRENADOS = {}  # pid -> {"nombre", "desde"}
 _vig = {"hilo": None, "parar": threading.Event(), "cuenta": {}}
 
 
+_mem = {"bajas": 0, "aviso": 0}
+
+
+def _vigilar_memoria():
+    """Con 8 GB, el cuello de botella es la RAM: si la memoria libre baja del 15 % tres minutos, avisa con el culpable."""
+    _, mp = _run(["memory_pressure"], timeout=10)
+    m = re.search(r"free percentage: (\d+)", mp)
+    if not m:
+        return
+    _mem["bajas"] = _mem["bajas"] + 1 if int(m.group(1)) < 15 else 0
+    if _mem["bajas"] >= MUESTRAS and time.time() - _mem["aviso"] > 1800:
+        _mem["aviso"] = time.time()
+        top = diagnostico()["apps"][0]
+        txt = f"Memoria casi llena. Lo que más ocupa: {top['nombre']} ({top['ram'] // 2**20} MB). Cierra lo que no uses."
+        _run(["osascript", "-e", f'display notification "{txt}" with title "Makoy · Optimizador"'])
+        _log("vigilante: " + txt)
+
+
 def _vigilar():
     while not _vig["parar"].wait(CADA):
+        try:
+            _vigilar_memoria()
+        except Exception:  # noqa: BLE001
+            pass
         _, ps = _run(["ps", "-Ao", "pid=,pcpu=,comm="])
         vistos = set()
         for l in ps.splitlines():
@@ -457,6 +488,67 @@ def _mover_deshacer(aid, datos):
             raise HTTPException(500, out[-300:])
 
 
+# ---------------------------------------------------------------- OrbStack
+
+ORB = "/usr/local/bin/orb"
+
+
+def _orb_aplicar(aid):
+    _, k8s = _run([ORB, "config", "get", "k8s.enable"])
+    _run([ORB, "config", "set", "k8s.enable", "false"])
+    _run([ORB, "stop"], timeout=120)
+    return {"k8s_antes": k8s.strip()}
+
+
+def _orb_deshacer(aid, datos):
+    if datos.get("k8s_antes") == "true":
+        _run([ORB, "config", "set", "k8s.enable", "true"])
+    _run([ORB, "start"], timeout=120)
+
+
+# ---------------------------------------------------------------- mantenimiento semanal
+
+AGENTE_MANT = HOME / "Library" / "LaunchAgents" / "com.makoy.mantenimiento.plist"
+
+
+def mantenimiento():
+    """Lo que un técnico haría cada semana: limpiar Homebrew y vaciar las cachés grandes de apps cerradas."""
+    hecho = []
+    brew = shutil.which("brew") or "/opt/homebrew/bin/brew"
+    if Path(brew).exists():
+        rc, _ = _run([brew, "cleanup", "-s", "--prune=7"], timeout=900)
+        hecho.append("brew cleanup" + ("" if rc == 0 else " (falló)"))
+    for cid, ruta, proc, _ in CACHES:
+        if cid in ("homebrew", "uv", "npm"):
+            continue
+        p = Path(ruta).expanduser()
+        if p.exists() and not _corriendo(proc) and (_du(p) or 0) > 300 * 2**20:
+            try:
+                _a_papelera(p); hecho.append(cid)
+            except OSError:
+                pass
+    _log("mantenimiento: " + (", ".join(hecho) or "nada que limpiar"))
+    _tam["t"] = 0
+    return hecho
+
+
+def _mant_aplicar(aid):
+    py = ROOT / ".venv" / "bin" / "python"
+    plist = {"Label": "com.makoy.mantenimiento",
+             "ProgramArguments": [str(py), "-c", "import optimizador; optimizador.mantenimiento()"],
+             "WorkingDirectory": str(ROOT),
+             "StartCalendarInterval": {"Weekday": 0, "Hour": 11, "Minute": 0},
+             "StandardErrorPath": str(DIR / "mantenimiento.err"), "LowPriorityIO": True, "Nice": 10}
+    AGENTE_MANT.write_bytes(plistlib.dumps(plist))
+    _run(["launchctl", "bootstrap", f"gui/{UID}", str(AGENTE_MANT)])
+    return {"plist": str(AGENTE_MANT)}
+
+
+def _mant_deshacer(aid, datos):
+    _run(["launchctl", "bootout", f"gui/{UID}", str(AGENTE_MANT)])
+    AGENTE_MANT.unlink(missing_ok=True)
+
+
 # ---------------------------------------------------------------- catálogo
 
 MANUALES = [
@@ -489,6 +581,13 @@ def catalogo():
                 "detalle": f"Cada minuto mira la CPU. Lo que pase del {UMBRAL:.0f} % durante {MUESTRAS} minutos seguidos "
                            "(una pestaña desbocada, un helper colgado) pasa a prioridad baja: sigue funcionando pero sin "
                            "calentar. Nunca toca FL Studio, Ableton, Premiere, DaVinci ni los juegos.", "recomendado": True})
+    if Path(ORB).exists():
+        acc.append({"id": "orbstack", "capa": "Memoria", "titulo": "Apagar OrbStack y su Kubernetes",
+                    "detalle": "Tenía Kubernetes encendido sin nada tuyo dentro: unos 400 MB de RAM y CPU constante. "
+                               "Se enciende solo en cuanto uses docker u orb; Kubernetes queda desactivado.", "recomendado": True})
+    acc.append({"id": "mantenimiento", "capa": "Automático", "titulo": "Mantenimiento semanal (domingo 11:00)",
+                "detalle": "Limpia Homebrew y manda a la Papelera las cachés de más de 300 MB de apps que estén cerradas. "
+                           "Prioridad baja y sin tocar nada abierto. Queda en el registro.", "recomendado": True})
     acc.append({"id": "spotify", "capa": "Memoria", "titulo": "Limitar la caché de Spotify a 1 GB",
                 "detalle": "Ahora ocupa más de 3 GB y crece sin límite. Hay que cerrar Spotify para aplicarlo.", "recomendado": True})
     acc.append({"id": "interfaz", "capa": "Interfaz", "titulo": "Interfaz ligera",
@@ -520,6 +619,8 @@ ACCIONES = {
     "interfaz": (_interfaz_aplicar, _interfaz_deshacer),
     "cache": (_cache_aplicar, _cache_deshacer),
     "mover": (_mover_aplicar, _mover_deshacer),
+    "orbstack": (_orb_aplicar, _orb_deshacer),
+    "mantenimiento": (_mant_aplicar, _mant_deshacer),
 }
 
 
@@ -585,6 +686,7 @@ class PidIn(BaseModel):
 def register(app):
     if _leer().get("vigilante"):
         vigilante(True)
+    register_limpio(app)
 
     @app.get("/app/optimizador", include_in_schema=False)
     def pagina(request: Request):
@@ -628,3 +730,282 @@ def register(app):
         _admin(request)
         soltar(body.pid)
         return {"ok": True}
+
+
+# ---------------------------------------------------------------- modo limpio: «como recién encendido»
+
+AGENTES_MAKOY = ["local.makoy.island", "local.makoy.fondo", "local.makoy.bandeja", "com.makoy.rutina-ia"]
+SIEMPRE = {"Finder", "Makoy", "Makoy Studio", "Sede", "Optimizador", "Tailscale"}  # para poder salir del modo (y entrar desde el iPhone)
+IA = ("Claude", "ChatGPT", "Codex")
+
+
+def _apps_abiertas():
+    """Apps tuyas abiertas (con ventana o en la barra de menús), sin las del sistema."""
+    _, out = _run(["lsappinfo", "list"], timeout=10)
+    apps, cur = [], {}
+    for l in out.splitlines():
+        m = re.match(r'\s*\d+\) "(.+?)" ASN', l)
+        if m:
+            cur = {"nombre": m.group(1)}
+            continue
+        m = re.search(r'bundle path="(.+?)"', l)
+        if m:
+            cur["ruta"] = m.group(1)
+            continue
+        m = re.search(r'pid = (\d+).*?type="(\w+)"', l)
+        if m and cur.get("ruta"):
+            ruta = cur["ruta"]
+            if m.group(2) in ("Foreground", "UIElement") and ruta.endswith(".app") and \
+                    not ruta.startswith(("/System/", "/usr/", "/Library/Apple/")):
+                apps.append({**cur, "pid": int(m.group(1)), "barra": m.group(2) == "UIElement"})
+            cur = {}
+    return apps
+
+
+def limpio_plan(cerrar_ia=False):
+    def protegida(n):
+        return n in SIEMPRE or (not cerrar_ia and n.startswith(IA))
+    apps = _apps_abiertas()
+    return {"cerrar": [a for a in apps if not protegida(a["nombre"])],
+            "quedan": [a["nombre"] for a in apps if protegida(a["nombre"])],
+            "agentes": AGENTES_MAKOY, "activo": bool(_leer().get("modo_limpio")),
+            "limpieza": TAREAS.get("limpieza"), "ultima_limpieza": _leer().get("ultima_limpieza")}
+
+
+def limpio_activar(cerrar_ia=False, limpiar=True):
+    plan = limpio_plan(cerrar_ia)
+    cerradas, siguen = [], []
+    agentes = []
+    for label in AGENTES_MAKOY:  # primero, para que KeepAlive no las vuelva a abrir
+        if _run(["launchctl", "bootout", f"gui/{UID}/{label}"])[0] == 0:
+            agentes.append(label)
+    for a in plan["cerrar"]:
+        # cierre normal: si hay algo sin guardar, la app te lo pregunta (no se fuerza nada)
+        nombre = a["nombre"].replace('"', "")
+        _run(["osascript", "-e", "with timeout of 15 seconds", "-e", f'quit app "{nombre}"', "-e", "end timeout"], timeout=20)
+    time.sleep(3)
+    vivas = {a["pid"] for a in _apps_abiertas()}
+    for a in plan["cerrar"]:
+        (siguen if a["pid"] in vivas else cerradas).append(a)
+    with _lock:
+        e = _leer()
+        e["modo_limpio"] = {"desde": int(time.time()), "apps": [a["ruta"] for a in cerradas], "agentes": agentes}
+        _guardar(e)
+    if limpiar and not (TAREAS.get("limpieza") and not TAREAS["limpieza"]["fin"]):
+        threading.Thread(target=limpieza_profunda, daemon=True, name="limpieza-profunda").start()
+    _log(f"modo limpio: cerradas {len(cerradas)} apps, {len(agentes)} servicios de Makoy en pausa; siguen {[a['nombre'] for a in siguen]}")
+    return {"cerradas": [a["nombre"] for a in cerradas], "siguen": [a["nombre"] for a in siguen]}
+
+
+def limpio_salir(reabrir=True):
+    e = _leer()
+    m = e.get("modo_limpio") or {}
+    for label in m.get("agentes", []):
+        plist = HOME / "Library" / "LaunchAgents" / f"{label}.plist"
+        if plist.exists():
+            _run(["launchctl", "bootstrap", f"gui/{UID}", str(plist)])
+    if reabrir:
+        for ruta in m.get("apps", []):
+            _run(["open", "-g", ruta])
+    with _lock:
+        e = _leer(); e.pop("modo_limpio", None); _guardar(e)
+    _log("modo limpio: desactivado" + (", apps reabiertas" if reabrir else ""))
+
+
+# Lo que el Mac necesita para ir como siempre: la isla, los iconos de la barra (Ice), el audio,
+# la pantalla, Tailscale y el organizador. Se abren en segundo plano; las que no existan se saltan.
+ESENCIALES = [
+    HOME / "Applications/MakoyIsland.app",
+    Path("/Applications/Ice.app"),
+    Path("/Applications/Background Music.app"),
+    Path("/Volumes/EXT/Sistema/Aplicaciones/BetterDisplay.app"),
+    Path("/Applications/Tailscale.app"),
+    Path("/Applications/Organizador.app"),
+]
+
+
+def abrir_esenciales():
+    """Arranca los servicios de Makoy y abre las apps esenciales, sin salir del Modo limpio."""
+    servicios, abiertas, faltan = [], [], []
+    for label in AGENTES_MAKOY:
+        plist = HOME / "Library" / "LaunchAgents" / f"{label}.plist"
+        if not plist.exists():
+            continue
+        if _run(["launchctl", "print", f"gui/{UID}/{label}"])[0] != 0:
+            _run(["launchctl", "bootstrap", f"gui/{UID}", str(plist)])
+        _run(["launchctl", "kickstart", f"gui/{UID}/{label}"])
+        servicios.append(label)
+    for app in ESENCIALES:
+        if app.exists() and (_run(["open", "-g", str(app)])[0] == 0 or _run(["pgrep", "-f", f"{app}/"])[0] == 0):
+            abiertas.append(app.stem)
+        else:
+            faltan.append(app.stem)
+    with _lock:  # lo ya abierto deja de estar «pendiente de reabrir» en el Modo limpio
+        e = _leer()
+        m = e.get("modo_limpio")
+        if m:
+            m["agentes"] = [a for a in m.get("agentes", []) if a not in servicios]
+            hechas = {str(a) for a in ESENCIALES if a.stem in abiertas}
+            m["apps"] = [r for r in m.get("apps", []) if r not in hechas]
+            _guardar(e)
+    _log(f"esenciales: {len(abiertas)} apps y {len(servicios)} servicios abiertos" + (f"; faltan {faltan}" if faltan else ""))
+    return {"abiertas": abiertas, "servicios": servicios, "faltan": faltan}
+
+
+class LimpioIn(BaseModel):
+    activar: bool
+    cerrar_ia: bool = False
+    limpiar: bool = True
+    reabrir: bool = True
+
+
+def register_limpio(app):
+    @app.get("/api/optimizador/limpio")
+    def r_plan(request: Request, cerrar_ia: bool = False):
+        _admin(request)
+        p = limpio_plan(cerrar_ia)
+        p["cerrar"] = [{"nombre": a["nombre"], "barra": a["barra"]} for a in p["cerrar"]]
+        return p
+
+    @app.post("/api/optimizador/limpio")
+    def r_limpio(body: LimpioIn, request: Request):
+        _admin(request)
+        if body.activar:
+            return limpio_activar(body.cerrar_ia, body.limpiar)
+        limpio_salir(body.reabrir)
+        return {"ok": True}
+
+    @app.post("/api/optimizador/esenciales")
+    def r_esenciales(request: Request):
+        _admin(request)
+        return abrir_esenciales()
+
+    @app.post("/api/optimizador/limpieza")
+    def r_limpieza(request: Request):
+        _admin(request)
+        if TAREAS.get("limpieza") and not TAREAS["limpieza"]["fin"]:
+            raise HTTPException(409, "Ya se está limpiando")
+        threading.Thread(target=limpieza_profunda, daemon=True, name="limpieza-profunda").start()
+        return {"ok": True}
+
+
+# ---------------------------------------------------------------- limpieza profunda (parte del Modo limpio)
+
+import hashlib  # noqa: E402
+
+RAICES_ORDEN = ["~/Desktop", "~/Downloads", "~/Documents", "~/Movies", "~/Pictures"]
+BASURA_GLOBS = [  # carpeta, patrón, días mínimos de antigüedad
+    ("~/Downloads", "*.crdownload", 2), ("~/Downloads", "*.part", 2), ("~/Downloads", "*.download", 2),
+    ("~/Desktop", "*.crdownload", 2), ("~/Library/Logs/DiagnosticReports", "*", 7),
+    ("~/Library/Logs", "*.log", 30), ("~/Library/Developer/Xcode/DerivedData", "*", 0),
+    ("~/Library/Developer/CoreSimulator/Caches", "*", 0), ("~/Movies/CacheClip", "*", 0),
+]
+COPIA = re.compile(r"(\(\d+\)|\bcopia\b|\bcopy\b| \d)$", re.I)
+SF_DATALESS = 0x40000000  # archivo de iCloud que no está bajado: no se lee (lo descargaría)
+
+
+def _local(p: Path):
+    try:
+        st = p.stat()
+        return not (getattr(st, "st_flags", 0) & SF_DATALESS), st
+    except OSError:
+        return False, None
+
+
+def _duplicados(raices, minimo=1):
+    """Archivos idénticos (mismo tamaño y mismo SHA-256) en tus carpetas; se queda el más antiguo."""
+    import organizador
+    por_tam = {}
+    for r in raices:
+        for d, subdirs, files in os.walk(r):
+            dp = Path(d)
+            if organizador.protegida(dp):
+                subdirs[:] = []
+                continue
+            subdirs[:] = [s for s in subdirs if not s.startswith(".")]
+            for f in files:
+                p = dp / f
+                ok, st = _local(p)
+                if ok and not p.is_symlink() and st.st_size >= minimo:
+                    por_tam.setdefault(st.st_size, []).append((st.st_mtime, p))
+    sobran = []
+    for grupo in por_tam.values():
+        if len(grupo) < 2:
+            continue
+        por_hash = {}
+        for mt, p in grupo:
+            h = hashlib.sha256()
+            try:
+                with open(p, "rb") as fh:
+                    for blk in iter(lambda: fh.read(2**20), b""):
+                        h.update(blk)
+            except OSError:
+                continue
+            por_hash.setdefault(h.hexdigest(), []).append((mt, p))
+        for copias in por_hash.values():
+            copias.sort()
+            # solo lo que es claramente una copia repetida: «(1)», «copia», «copy», « 2»… o algo bajado a Descargas.
+            # Así no se toca un archivo que una web o un proyecto enlaza por su nombre.
+            sobran += [p for _, p in copias[1:] if COPIA.search(p.stem) or p.is_relative_to(HOME / "Downloads")]
+    return sobran
+
+
+def limpieza_profunda(ordenar=True):
+    import organizador
+    t = TAREAS["limpieza"] = {"fase": "Buscando archivos que sobran", "pct": 5, "error": None, "fin": False}
+    res = {"basura": [], "duplicados": [], "vacias": 0, "ordenados": {}, "liberado": 0}
+    try:
+        ahora = time.time()
+        for carpeta, patron, dias in BASURA_GLOBS:
+            base = Path(carpeta).expanduser()
+            if not base.is_dir():
+                continue
+            for p in base.glob(patron):
+                ok, st = _local(p)
+                if ok and ahora - st.st_mtime > dias * 86400:
+                    tam = _du(p) or 0
+                    try:
+                        _a_papelera(p); res["basura"].append(str(p)); res["liberado"] += tam
+                    except OSError:
+                        pass
+        t.update(fase="Buscando duplicados (archivos idénticos)", pct=30)
+        raices = [Path(r).expanduser() for r in RAICES_ORDEN if Path(r).expanduser().is_dir()]
+        # en Documentos solo tus carpetas de archivos (01 Música…): el resto son datos de plugins y apps
+        seguras = [r for r in raices if r.name != "Documents"] + sorted((HOME / "Documents").glob("0[0-9] *"))
+        for p in _duplicados(seguras):
+            tam = p.stat().st_size
+            try:
+                _a_papelera(p); res["duplicados"].append(str(p)); res["liberado"] += tam
+            except OSError:
+                pass
+        t.update(fase="Quitando carpetas vacías", pct=60)
+        for r in seguras:
+            for d, subdirs, files in os.walk(r, topdown=False):
+                dp = Path(d)
+                if dp == r or dp.name.startswith(".") or organizador.protegida(dp.parent):
+                    continue
+                try:
+                    if not any(x for x in dp.iterdir() if x.name != ".DS_Store"):
+                        (dp / ".DS_Store").unlink(missing_ok=True); dp.rmdir(); res["vacias"] += 1
+                except OSError:
+                    pass
+        if ordenar:
+            t.update(fase="Ordenando archivos sueltos por tipo", pct=80)
+            for r in raices:
+                if organizador.protegida(r):
+                    continue
+                try:
+                    o = organizador.ordenar_carpeta(r)
+                    if o["movidos"]:
+                        res["ordenados"][r.name] = o["movidos"]
+                except Exception:  # noqa: BLE001  (p. ej. HTTPException de una carpeta protegida)
+                    pass
+        _log(f"limpieza profunda: {len(res['basura'])} restos, {len(res['duplicados'])} duplicados, "
+             f"{res['vacias']} carpetas vacías, ordenados {res['ordenados']}, {res['liberado'] // 2**20} MB a la Papelera")
+        with _lock:
+            e = _leer(); e["ultima_limpieza"] = {"cuando": int(time.time()), **res}; _guardar(e)
+        t.update(fase="Hecho", pct=100, fin=True, resultado=res)
+    except Exception as ex:  # noqa: BLE001
+        _log(f"limpieza profunda: error {ex}")
+        t.update(error=str(ex), fin=True)
+    return res

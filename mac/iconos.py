@@ -114,7 +114,16 @@ def launcher(d):  # bloque isométrico: cara superior maciza y aristas de trazo 
     linea(d, [k(*tl), k(*mid), k(*tr)], W)
 
 
-APPS = {"Launcher": launcher, "Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
+def optimizador(d):  # velocímetro: arco y aguja
+    d.arc(k(232, 262, 792, 822), start=180, end=360, fill=BLANCO, width=W)
+    for a in (180, 360):
+        x = 512 + 248 * math.cos(math.radians(a)); y = 542 + 248 * math.sin(math.radians(a))
+        d.ellipse(k(x - 32, y - 32, x + 32, y + 32), fill=BLANCO)
+    linea(d, [k(512, 600), k(660, 420)])
+    d.ellipse(k(452, 540, 572, 660), fill=BLANCO)
+
+
+APPS = {"Launcher": launcher, "Optimizador": optimizador, "Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
         "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir, "Studio": studio}
 
 

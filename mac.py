@@ -529,7 +529,7 @@ DOCS = Path.home() / "Documents"
 MODO = Path.home() / "Documents" / "Makoy" / "modo_juego.json"
 APPS_MODO = ["Spotify", "Brave Browser", "Google Chrome", "Discord", "Telegram", "WhatsApp", "Mail", "Messages", "Notes",
              "Calendar", "ChatGPT", "News", "Podcasts", "Preview", "TextEdit", "TikTok LIVE Studio", "Streamlabs Desktop",
-             "FL Studio 2026", "DaVinci Resolve", "Xcode", "Steam", "Roblox", "Parallels Desktop"]
+             "FL Studio 2026", "DaVinci Resolve", "Xcode", "Bruno", "Steam", "Roblox", "Parallels Desktop"]
 
 
 def _modo():

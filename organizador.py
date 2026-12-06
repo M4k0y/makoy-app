@@ -253,6 +253,42 @@ def _carpeta_valida(s: str) -> Path:
     return p
 
 
+def ordenar_carpeta(p: Path, nombres=None):
+    """Mueve los archivos sueltos de p a subcarpetas por tipo. Lo usan la ruta de la app y el Modo limpio."""
+    if (b := _bloqueo_liberar(p)):
+        raise HTTPException(409, b)
+    pl = plan(p)
+    quiero = set(nombres) if nombres is not None else None
+    abiertos = _abiertos(p)
+    if abiertos is None:
+        raise HTTPException(500, "No he podido comprobar si hay archivos abiertos; no muevo nada")
+    hechos, saltados = [], []
+    for m in pl["movimientos"]:
+        if quiero is not None and m["nombre"] not in quiero:
+            continue
+        src = p / m["nombre"]
+        if m["nombre"] in abiertos:
+            saltados.append({"nombre": m["nombre"], "motivo": "está abierto"}); continue
+        try:
+            # si la carpeta ya usa nombres numerados («03 Imágenes»), se respeta ese esquema
+            num = next((d for d in p.glob(f"[0-9][0-9] {m['cat']}") if d.is_dir()), None)
+            dest = num or (p / m["cat"])
+            dest.mkdir(exist_ok=True)
+            dst = _libre(dest / m["nombre"])
+            os.rename(src, dst)
+            hechos.append({"de": str(src), "a": str(dst)})
+        except OSError as e:
+            saltados.append({"nombre": m["nombre"], "motivo": str(e)})
+    if hechos:
+        try:
+            hist = json.loads(DESHACER.read_text())
+        except (OSError, ValueError):
+            hist = []
+        hist.append({"id": uuid.uuid4().hex[:8], "carpeta": str(p), "fecha": int(time.time()), "movs": hechos})
+        DESHACER.write_text(json.dumps(hist[-30:], ensure_ascii=False))
+    return {"movidos": len(hechos), "saltados": saltados}
+
+
 def register(app):
     @app.post("/api/mac/org/analizar")
     def analizar(body: AnalizarIn, request: Request):
@@ -298,36 +334,7 @@ def register(app):
     @app.post("/api/mac/org/ordenar")
     def ordenar(body: CarpetaIn, request: Request):
         mac._admin(request)
-        p = _carpeta_valida(body.carpeta)
-        if (b := _bloqueo_liberar(p)):
-            raise HTTPException(409, b)
-        pl = plan(p)
-        quiero = set(body.nombres) if body.nombres is not None else None
-        abiertos = _abiertos(p)
-        if abiertos is None:
-            raise HTTPException(500, "No he podido comprobar si hay archivos abiertos; no muevo nada")
-        hechos, saltados = [], []
-        for m in pl["movimientos"]:
-            if quiero is not None and m["nombre"] not in quiero:
-                continue
-            src = p / m["nombre"]
-            if m["nombre"] in abiertos:
-                saltados.append({"nombre": m["nombre"], "motivo": "está abierto"}); continue
-            try:
-                (p / m["cat"]).mkdir(exist_ok=True)
-                dst = _libre(p / m["cat"] / m["nombre"])
-                os.rename(src, dst)
-                hechos.append({"de": str(src), "a": str(dst)})
-            except OSError as e:
-                saltados.append({"nombre": m["nombre"], "motivo": str(e)})
-        if hechos:
-            try:
-                hist = json.loads(DESHACER.read_text())
-            except (OSError, ValueError):
-                hist = []
-            hist.append({"id": uuid.uuid4().hex[:8], "carpeta": str(p), "fecha": int(time.time()), "movs": hechos})
-            DESHACER.write_text(json.dumps(hist[-30:], ensure_ascii=False))
-        return {"movidos": len(hechos), "saltados": saltados}
+        return ordenar_carpeta(_carpeta_valida(body.carpeta), body.nombres)
 
     @app.post("/api/mac/org/deshacer")
     def deshacer(request: Request):

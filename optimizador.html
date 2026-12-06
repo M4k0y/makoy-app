@@ -35,10 +35,22 @@
     </header>
     <p id="notice" role="status"></p>
     <div class="stack">
+      <section class="panel" aria-labelledby="limpio-t">
+        <div class="bar"><h2 id="limpio-t" class="grow">Modo limpio</h2><button id="limpio" class="primario" type="button">Activar</button></div>
+        <p class="muted">Deja el Mac como recién encendido: cierra todas tus apps y las de la barra de menús, pausa los servicios de fondo de Makoy y, mientras, limpia y ordena tus carpetas. Si algo tiene cambios sin guardar, la app te lo pregunta. Al salir, se vuelve a abrir todo.</p>
+        <label class="bar"><input id="limpiar" type="checkbox" checked> Limpiar y ordenar archivos: restos de descargas, informes de errores, logs viejos, cachés de vídeo, copias repetidas y carpetas vacías a la Papelera; archivos sueltos de Escritorio, Descargas, Documentos, Películas e Imágenes a carpetas por tipo</label>
+        <label class="bar"><input id="cerrar-ia" type="checkbox"> Cerrar también Claude y ChatGPT</label>
+        <div class="bar"><button id="esenciales" type="button">Abrir las esenciales</button><button id="solo-limpiar" type="button">Solo limpiar y ordenar (sin cerrar apps)</button></div>
+        <p class="muted">«Abrir las esenciales» vuelve a poner en marcha la isla, los iconos de la barra (Ice), Background Music, BetterDisplay, Tailscale, el Organizador y los servicios de Makoy.</p>
+        <p id="limpio-plan" class="muted"></p>
+      </section>
       <section class="panel" aria-labelledby="diag-t">
         <h2 id="diag-t">Estado del Mac</h2>
         <div id="stats" class="stats"><p class="muted">Midiendo…</p></div>
+        <h3 class="muted" style="margin-top:18px">Lo que más CPU gasta ahora</h3>
         <table class="procs"><tbody id="procs"></tbody></table>
+        <h3 class="muted" style="margin-top:18px">RAM por app (todas sus partes sumadas)</h3>
+        <table class="procs"><tbody id="ram"></tbody></table>
         <div id="frenados"></div>
       </section>
       <section class="panel" aria-labelledby="acc-t">

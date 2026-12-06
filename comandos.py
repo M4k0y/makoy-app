@@ -14,6 +14,7 @@ import subprocess
 import threading
 import time
 import uuid
+import sys
 from pathlib import Path
 
 from fastapi import HTTPException, Request
@@ -141,6 +142,12 @@ COMANDOS = {
                         lambda: ["softwareupdate", "-l"], {}),
     "abrir_fl": ("Música", "Abrir FL Studio", "Abre FL Studio 2026 en el Mac.",
                  lambda: ["open", "-a", "FL Studio 2026"], {"siguiente": ["ram"]}),
+    "probar_apis": ("Sistema", "Probar las APIs gratuitas", "Llama en vivo a las 15 APIs gratis de Makoy y dice cuáles responden y cuánto tardan.",
+                    lambda: [sys.executable, str(Path(__file__).resolve().parent / "apis_gratis.py")], {"siguiente": ["abrir_bruno"]}),
+    "abrir_bruno": ("Sistema", "Abrir Bruno con la API de Makoy",
+                    "Actualiza la colección «Makoy» de Bruno con todas las rutas y APIs gratuitas, y abre Bruno.",
+                    lambda: ["sh", "-c", 'cd "$1" && "$2" bruno_coleccion.py && open -a Bruno', "sh",
+                             str(Path(__file__).resolve().parent), sys.executable], {}),
 }
 
 

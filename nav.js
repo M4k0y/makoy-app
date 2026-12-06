@@ -63,6 +63,8 @@ MODULES.inicio = async el => {
     <div class="hq-grid">${quick.map(([tab, label]) => `<button class="ghost hq" data-go="${tab}">${HQ_IC[tab] || ""}<span>${label}</span></button>`).join("")}</div></div>
   <div id="homeRec"></div><div id="homeProj"></div>
   <div class="grid2">
+    <div class="card" id="homeHoy" hidden></div>
+    <div class="card" id="homeCapt" hidden></div>
     <div class="card"><h3 style="margin:0 0 8px">Tu agenda · ${allSoon.length}</h3>
       ${allSoon.length ? `<div class="list" id="homeAgenda" style="grid-template-columns:minmax(0,1fr)">${agendaRows(false)}</div>${allSoon.length > 4 ? `<button class="ghost" id="homeAgendaMore" aria-expanded="false" style="margin-top:10px">Ver los ${allSoon.length} pendientes</button>` : ""}`
         : `<p class="meta">Nada pendiente. Añade próximos pasos en Clientes, Candidaturas o Lanzamientos.</p>`}
@@ -81,7 +83,7 @@ MODULES.inicio = async el => {
       ${lastW ? `<div class="kpi"><div><small>Último peso (${fmtDate(lastW.fecha)})</small><strong>${lastW.kg} kg</strong></div>
         <div><small>Proteína orientativa al día</small><strong>${Math.round(lastW.kg * 1.6)}–${Math.round(lastW.kg * 2)} g</strong></div></div>`
         : '<p class="meta">Apunta tu peso para ver la evolución.</p>'}
-      <div class="actions"><button class="ghost" data-go="progreso">Abrir progreso</button></div>
+      <div class="actions"><button class="ghost" data-go="progreso">Abrir progreso</button><button class="ghost" id="protBtn" hidden>Proteína de un alimento</button></div>
     </div>
     <div class="card"><h3 style="margin:0 0 8px">Negocio y empleo</h3>
       <div class="kpi"><div><small>Clientes activos</small><strong>${cli.filter(c => !["Descartado"].includes(c.estado)).length}</strong></div>
@@ -115,6 +117,8 @@ MODULES.inicio = async el => {
     $("#nubeFree").onclick = async () => { $("#nubeFree").disabled = true; $("#nubeFree").textContent = "Liberando…";
       const r = await (await fetch("/api/nube/liberar", {method: "POST"})).json(); toast(`Liberados ${gb(r.freed)}`); nubeShow(r); }; };
   fetch("/api/nube").then(r => r.ok && r.json()).then(n => n && nubeShow(n)).catch(() => {});
+  homeHoy(el);
+  homeCaptacion(el);
   el.querySelector("#lanBtn").onclick = async () => {
     const show = async info => {
       if (!info.enabled) return modal(`<h3 style="margin:0">Abrir en el iPhone</h3>
@@ -131,6 +135,82 @@ MODULES.inicio = async el => {
   };
   el.querySelector("#setBtn").onclick = () => formModal("Ajustes", SETTINGS_FIELDS, st, async o => { await DB.add("ajustes", {...st, ...o, id: "yo"}); go("inicio"); });
 };
+/* Tarjeta «Clientes para hoy»: captacion.py mete cada día negocios sin web en Caja; aquí se contactan en un toque. */
+async function homeCaptacion(el) {
+  const box = el.querySelector("#homeCapt");
+  let d;
+  try { const r = await fetch("/api/captacion/estado"); if (!r.ok) return; d = await r.json(); } catch { return; }
+  if (!box.isConnected) return;
+  const n = d.por_estado || {};
+  const fila = c => `<div class="lrow" style="flex-wrap:wrap;gap:6px"><span class="grow" style="min-width:0">${esc(c.nombre)}<br><small class="meta">${esc(c.zona || "")}${c.telefono ? " · " + esc(c.telefono) : ""}</small></span>
+    <a class="ghost" href="${esc(c.google)}" target="_blank" rel="noopener">¿Tiene web?</a>
+    ${c.whatsapp ? `<a class="ghost" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>` : c.telefono ? `<a class="ghost" href="tel:${esc(c.telefono.replace(/\s/g, ""))}">Llamar</a>` : ""}
+    <button class="ghost" data-copy="${esc(c.id)}">Copiar mensaje</button>
+    <button class="ghost" data-est="Contactado" data-id="${esc(c.id)}">Hecho</button>
+    <button class="ghost" data-est="Descartado" data-id="${esc(c.id)}">Descartar</button></div>`;
+  box.innerHTML = `<h3 style="margin:0 0 4px">Clientes para hoy · ${d.hoy.length}</h3>
+    <p class="meta" style="margin:0 0 10px">Negocios de Vigo y Cangas sin web en OpenStreetMap. Mira primero si tienen web; el mensaje lo envías tú.</p>
+    ${d.hoy.length ? `<div class="list" style="grid-template-columns:minmax(0,1fr)">${d.hoy.map(fila).join("")}</div>` : '<p class="meta">Nada para hoy. Cada día laborable a las 9:30 entran nuevos.</p>'}
+    <div class="kpi" style="margin-top:10px"><div><small>Contactados</small><strong>${n.Contactado || 0}</strong></div><div><small>Interesados</small><strong>${n.Interesado || 0}</strong></div></div>
+    <div class="actions"><button class="ghost" id="captMas">Traer 3 más ahora</button><a class="ghost" href="/app/caja#clientes">Ver en Caja</a></div>`;
+  box.hidden = false;
+  box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    await navigator.clipboard.writeText(d.hoy.find(c => c.id === b.dataset.copy).mensaje); toast("Mensaje copiado");
+  });
+  box.querySelectorAll("[data-est]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    const r = await fetch(`/api/captacion/${encodeURIComponent(b.dataset.id)}/contacto`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({estado: b.dataset.est})});
+    toast(r.ok ? (b.dataset.est === "Contactado" ? "Apuntado: vuelve a la agenda en 3 días si no contesta" : "Descartado") : "No se ha podido guardar");
+    homeCaptacion(el);
+  });
+  box.querySelector("#captMas").onclick = async e => {
+    e.target.disabled = true; e.target.textContent = "Buscando en OpenStreetMap…";
+    const zona = ["vigo", "cangas"][Math.floor(Math.random() * 2)], tipo = ["hosteleria", "belleza"][Math.floor(Math.random() * 2)];
+    const r = await fetch("/api/captacion/importar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({zona, tipo, auto: 3})});
+    const j = await r.json().catch(() => ({}));
+    toast(r.ok ? `${j.nuevos.length} negocios nuevos añadidos` : (j.detail || "OpenStreetMap no responde; prueba en un rato"));
+    homeCaptacion(el);
+  };
+}
+/* Tarjeta «Hoy»: APIs gratuitas (apis_gratis.py). Solo Álvaro: a los amigos la ruta les da 403 y la tarjeta no aparece. */
+async function homeHoy(el) {
+  const box = el.querySelector("#homeHoy");
+  let d;
+  try { const r = await fetch("/api/gratis/hoy"); if (!r.ok) return; d = await r.json(); } catch { return; }
+  if (!box.isConnected || (!d.tiempo && !d.festivo)) return;
+  const t = d.tiempo, n = v => v == null ? "—" : Math.round(v);
+  const dias = (t?.dias || []).slice(1, 3).map(x => `<div><small>${esc((w => w[0].toUpperCase() + w.slice(1))(new Date(x.fecha + "T12:00").toLocaleDateString("es-ES", {weekday: "long"})))}</small><strong>${n(x.max)}° / ${n(x.min)}°</strong><small>${esc(x.cielo)}${x.lluvia_pct ? ` · ${x.lluvia_pct}% lluvia` : ""}</small></div>`).join("");
+  const f = d.festivo;
+  const fest = f ? `<p class="meta" style="margin:10px 0 0">${f.dias === 0 ? "Hoy es festivo" : f.dias === 1 ? "Mañana es festivo" : `Próximo festivo en ${f.dias} días`}: <b>${esc(f.nombre)}</b>${f.dias > 1 ? ` (${fmtDate(f.fecha)})` : ""}</p>` : "";
+  const extra = [d.aire && `Aire ${esc((d.aire.calidad || "").toLowerCase())}`, d.aire?.uv != null && `UV ${n(d.aire.uv)}`,
+                 d.mar && `Olas ${d.mar.olas_m ?? "—"} m · agua ${n(d.mar.agua_c)}°`].filter(Boolean).join(" · ");
+  box.innerHTML = `<h3 style="margin:0 0 8px">Hoy en ${esc(d.lugar)}</h3>
+    ${t ? `<div class="kpi"><div><small>Ahora · ${esc(t.ahora.cielo)}</small><strong>${n(t.ahora.temp)}°</strong><small>Sensación ${n(t.ahora.sensacion)}° · viento ${n(t.ahora.viento_kmh)} km/h</small></div>${dias}</div>` : ""}
+    ${extra ? `<p class="meta" style="margin:10px 0 0">${extra}${t?.dias?.[0] ? ` · Anochece a las ${esc(t.dias[0].anochecer)}` : ""}</p>` : ""}${fest}`;
+  box.hidden = false;
+  const pb = el.querySelector("#protBtn");
+  if (!pb) return;
+  pb.hidden = false;
+  pb.onclick = () => {
+    const m = modal(`<h3 style="margin:0 0 10px">Proteína de un alimento</h3>
+      <form id="protF" style="display:flex;gap:8px"><input id="protQ" placeholder="pechuga de pollo, atún, yogur…" maxlength="60" style="flex:1" required><button>Buscar</button></form>
+      <div id="protR" class="list" style="margin-top:12px"></div>
+      <p class="hint">Datos de Open Food Facts (los suben usuarios): mira la etiqueta si algo no cuadra.</p>`);
+    const out = m.querySelector("#protR");
+    m.querySelector("#protQ").focus();
+    m.querySelector("#protF").onsubmit = async e => {
+      e.preventDefault();
+      out.innerHTML = '<p class="meta">Buscando…</p>';
+      try {
+        const r = await fetch("/api/gratis/alimento?limite=6&q=" + encodeURIComponent(m.querySelector("#protQ").value));
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.detail || "Error");
+        out.innerHTML = j.resumen.length ? j.resumen.map(a => `<div class="lrow"><span class="grow" style="min-width:0">${esc(a.nombre || "Sin nombre")}<br><small class="meta">${esc(a.marca || "")}${a.cantidad ? " · " + esc(a.cantidad) : ""}</small></span><b>${a.proteina_100g == null ? "—" : Math.round(a.proteina_100g * 10) / 10 + " g"}</b></div>`).join("")
+          + '<p class="hint">Proteína por cada 100 g.</p>' : '<p class="meta">Sin resultados. Prueba con otra palabra.</p>';
+      } catch (err) { out.innerHTML = `<p class="meta">${esc(err.message)}</p>`; }
+    };
+  };
+}
 const SETTINGS_FIELDS = [
   {k: "compis", label: "Personas de la casa (la primera eres tú)", wide: true},
   {k: "presupuesto", label: "Presupuesto semanal de compra (€)", type: "number"},

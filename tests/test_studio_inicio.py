@@ -1,3 +1,4 @@
+import json
 """Contratos de Inicio con notas y comandos de macOS aislados."""
 import os
 import subprocess
@@ -88,6 +89,33 @@ class InicioTests(unittest.TestCase):
         argv = launch.call_args.args[0]
         self.assertEqual(argv[argv.index("-s") + 1], "read-only")
         self.assertIn("Prepara un borrador", argv[-1])
+
+    def test_encargos_de_mas_esperan_en_cola_y_arrancan_al_liberarse_hueco(self):
+        en_marcha = [{"id": f"r{i}", "estado": "en marcha", "motor": "codex", "trabajador": "agencia", "t": i} for i in range(3)]
+        sede.ENCARGOS.parent.mkdir(parents=True, exist_ok=True)
+        sede.ENCARGOS.write_text(json.dumps(en_marcha))
+        with patch.object(sede, "_binario", return_value="/ruta/codex"), \
+                patch.object(sede, "_motor", return_value={"estado": "listo"}), \
+                patch.object(sede, "_estado_encargo", side_effect=lambda e: e), \
+                patch.object(sede.subprocess, "Popen") as launch:
+            launch.return_value.pid = 7
+            r = self.client.post("/api/sede/encargo", json={"motor": "codex", "trabajador": "agencia", "texto": "Modelo de negocio"})
+            self.assertEqual(r.json()["estado"], "en cola")
+            launch.assert_not_called()
+            guardados = json.loads(sede.ENCARGOS.read_text())
+            guardados[0]["estado"] = "hecho"  # acaba uno
+            sede.ENCARGOS.write_text(json.dumps(guardados))
+            with sede._lock:
+                enc = sede._actualizar_encargos()
+        cola = next(e for e in enc if e.get("texto") == "Modelo de negocio")
+        self.assertEqual((cola["estado"], cola["pid"]), ("en marcha", 7))
+        self.assertIn("Modelo de negocio", launch.call_args.args[0][-1])
+
+    def test_quitar_de_la_cola(self):
+        sede.ENCARGOS.parent.mkdir(parents=True, exist_ok=True)
+        sede.ENCARGOS.write_text(json.dumps([{"id": "q1", "estado": "en cola", "motor": "codex", "trabajador": "agencia", "t": 1}]))
+        self.assertEqual(self.client.post("/api/sede/encargo/q1/parar").status_code, 200)
+        self.assertEqual(json.loads(sede.ENCARGOS.read_text())[0]["estado"], "error")
 
     def test_sede_history_reuses_status_and_limits_returned_fields(self):
         order = {"id": "test", "trabajador": "agencia", "estado": "hecho", "t": 1,

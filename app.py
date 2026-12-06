@@ -934,6 +934,10 @@ import optimizador  # noqa: E402  Mac › Optimizador: arranque, temperatura, me
 optimizador.register(app)
 import organizador  # noqa: E402  Mac › Organizar: analizar discos y ordenar carpetas por tipo
 organizador.register(app)
+import apis_gratis  # noqa: E402  APIs públicas gratuitas sin clave (tiempo, música, comida…)
+apis_gratis.register(app)
+import captacion  # noqa: E402  Captación: negocios sin web (OpenStreetMap) → Caja, con mensaje listo
+captacion.register(app)
 
 
 app.mount("/files", StaticFiles(directory=LIBRARY), name="files")

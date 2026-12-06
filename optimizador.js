@@ -31,6 +31,8 @@ function pintar(d) {
   $("stats").innerHTML = stats.map(([t, v, mal]) => `<div class="stat${mal ? " mal" : ""}"><span class="muted">${t}</span><b>${esc(v)}</b></div>`).join("");
   $("procs").innerHTML = g.top.slice(0, 6).map((p) =>
     `<tr><td>${esc(p.nombre)}</td><td class="n">${p.cpu.toFixed(0)} % CPU</td><td class="n">${gb(p.ram)}</td></tr>`).join("");
+  $("ram").innerHTML = (g.apps || []).slice(0, 8).map((a) =>
+    `<tr><td>${esc(a.nombre)} <span class="muted">· ${a.procesos} proc.</span></td><td class="n">${gb(a.ram)}</td><td class="n">${a.cpu.toFixed(0)} % CPU</td></tr>`).join("");
   $("frenados").innerHTML = d.frenados.length ? `<p><b>Frenados por el vigilante:</b></p>` + d.frenados.map((f) =>
     `<div class="bar"><span class="grow">${esc(f.nombre)} (${f.pid})</span><button data-soltar="${f.pid}">Soltar</button></div>`).join("") : "";
 
@@ -50,6 +52,20 @@ function pintar(d) {
   $("registro").textContent = d.registro.join("\n") || "Sin cambios todavía.";
 }
 
+let limpioActivo = false;
+async function cargarLimpio() {
+  try {
+    const p = await api("/api/optimizador/limpio?cerrar_ia=" + $("cerrar-ia").checked);
+    limpioActivo = p.activo;
+    $("limpio").textContent = p.activo ? "Salir y reabrir todo" : "Activar";
+    const l = p.limpieza, u = p.ultima_limpieza;
+    const lim = l && !l.fin ? ` · Limpieza: ${l.fase}…`
+      : u ? ` · Última limpieza: ${u.basura.length + u.duplicados.length} archivos a la Papelera (${gb(u.liberado)}), ${u.vacias} carpetas vacías, ${Object.values(u.ordenados).reduce((a, b) => a + b, 0)} archivos ordenados.` : "";
+    $("limpio-plan").textContent = (p.activo ? "Activo. Abre solo lo que vayas a usar."
+      : `Se cerrarán ${p.cerrar.length}: ${p.cerrar.map((a) => a.nombre).join(", ") || "nada"}. Se quedan: ${p.quedan.join(", ")}.`) + lim;
+  } catch (e) { $("limpio-plan").textContent = e.message; }
+}
+
 async function cargar() {
   if (ocupado) return;
   try { pintar(await api("/api/optimizador")); } catch (e) { aviso(e.message, true); }
@@ -60,7 +76,8 @@ async function accion(path, body, texto) {
   aviso(texto);
   try {
     const r = await api(path, body);
-    if (r.saltadas) aviso(`Hecho: ${r.hechas.length} cambios. Pendientes: ${r.saltadas.map((s) => s.motivo).join(" · ") || "ninguno"}`);
+    if (r.cerradas) aviso(`Cerradas ${r.cerradas.length} apps.` + (r.siguen.length ? ` Siguen abiertas (esperan tu respuesta): ${r.siguen.join(", ")}` : ""));
+    else if (r.saltadas) aviso(`Hecho: ${r.hechas.length} cambios. Pendientes: ${r.saltadas.map((s) => s.motivo).join(" · ") || "ninguno"}`);
     else aviso("Hecho.");
   } catch (e) { aviso(e.message, true); }
   ocupado = false;
@@ -70,11 +87,20 @@ async function accion(path, body, texto) {
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button");
   if (!b || b.disabled) return;
-  if (b.id === "todo") accion("/api/optimizador/todo", {}, "Aplicando todo lo recomendado…");
+  if (b.id === "limpio") {
+    accion("/api/optimizador/limpio", { activar: !limpioActivo, cerrar_ia: $("cerrar-ia").checked, limpiar: $("limpiar").checked },
+      limpioActivo ? "Reabriendo tus apps…" : "Cerrando todo… (si una app pregunta por cambios sin guardar, contéstale)").then(cargarLimpio);
+  } else if (b.id === "esenciales") {
+    accion("/api/optimizador/esenciales", {}, "Abriendo la isla, la barra y los servicios…").then(cargarLimpio);
+  } else if (b.id === "solo-limpiar") {
+    accion("/api/optimizador/limpieza", {}, "Limpiando y ordenando en segundo plano…").then(cargarLimpio);
+  } else if (b.id === "todo") accion("/api/optimizador/todo", {}, "Aplicando todo lo recomendado…");
   else if (b.dataset.aplicar) accion("/api/optimizador/aplicar", { id: b.dataset.aplicar }, "Aplicando…");
   else if (b.dataset.deshacer) accion("/api/optimizador/deshacer", { id: b.dataset.deshacer }, "Deshaciendo…");
   else if (b.dataset.soltar) accion("/api/optimizador/soltar", { pid: Number(b.dataset.soltar) }, "Soltando…");
 });
 
+$("cerrar-ia").addEventListener("change", cargarLimpio);
 cargar();
-setInterval(() => { if (document.visibilityState === "visible") cargar(); }, 8000);
+cargarLimpio();
+setInterval(() => { if (document.visibilityState === "visible") { cargar(); cargarLimpio(); } }, 8000);
