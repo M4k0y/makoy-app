@@ -734,7 +734,7 @@ def register(app):
 
 # ---------------------------------------------------------------- modo limpio: «como recién encendido»
 
-AGENTES_MAKOY = ["local.makoy.island", "local.makoy.fondo", "local.makoy.bandeja", "com.makoy.rutina-ia"]
+AGENTES_MAKOY = ["local.makoy.island", "local.makoy.ext-montado", "local.makoy.bandeja", "com.makoy.rutina-ia"]
 SIEMPRE = {"Finder", "Makoy", "Makoy Studio", "Sede", "Optimizador", "Tailscale"}  # para poder salir del modo (y entrar desde el iPhone)
 IA = ("Claude", "ChatGPT", "Codex")
 
@@ -950,6 +950,62 @@ def _duplicados(raices, minimo=1):
     return sobran
 
 
+# Carpetas ya ordenadas por tipo que pasan al EXT (origen en el Mac -> destino en «Mis archivos»).
+AL_EXT = {"Música": "Música/Del Mac", "01 Música": "Música/Del Mac", "Imágenes": "Otros/Imágenes",
+          "03 Imágenes": "Otros/Imágenes", "Documentos": "Documentos/Del Mac", "04 Documentos": "Documentos/Del Mac",
+          "Otros": "Otros/Del Mac", "06 Otros": "Otros/Del Mac", "Vídeo": "Vídeo/Del Mac", "02 Vídeo": "Vídeo/Del Mac",
+          "05 Proyectos": "Documentos/Proyectos"}
+AL_EXT_DIAS = 2  # lo tocado en los últimos 2 días se queda en el Mac (trabajo en curso)
+
+
+def pasar_al_ext():
+    """Copia al EXT, verifica y manda a la Papelera lo que haya dentro de las carpetas de AL_EXT."""
+    import organizador
+    res = {"movidos": [], "errores": [], "liberado": 0}
+    try:
+        ext = mac._ext()
+    except Exception:  # noqa: BLE001
+        return res  # EXT sin conectar: no se hace nada
+    if mac._bloqueado():
+        return res
+    mis = Path(mac.cfg()["mis_archivos"])
+    limite = time.time() - AL_EXT_DIAS * 86400
+    for raiz in (HOME / "Desktop", HOME / "Documents"):
+        for nombre, rel in AL_EXT.items():
+            carpeta = raiz / nombre
+            if not carpeta.is_dir() or organizador.protegida(carpeta):
+                continue
+            for item in carpeta.iterdir():
+                if item.name.startswith(".") or item.name in ("desktop.ini", "Icon\r") or item.is_symlink():
+                    continue
+                ok, st = _local(item)
+                if not ok or st.st_mtime > limite:
+                    continue
+                destino = mis / rel / item.name
+                if destino.exists() and _diferencias(item, destino) != 0:
+                    destino = destino.with_name(f"{item.stem} (del Mac){item.suffix}")
+                    if destino.exists():
+                        continue
+                tam = _du(item) or 0
+                try:
+                    destino.parent.mkdir(parents=True, exist_ok=True)
+                    tmp = ext / ".makoy_tmp" / ("ext-" + item.name)
+                    if not destino.exists():
+                        tmp.parent.mkdir(exist_ok=True)
+                        rc, out = _run(["rsync", "-a", str(item) + ("/" if item.is_dir() else ""), str(tmp)], timeout=6 * 3600)
+                        if rc or _diferencias(item, tmp) != 0:
+                            raise RuntimeError("la copia no coincide")
+                        tmp.rename(destino)
+                    elif _diferencias(item, destino) != 0:
+                        raise RuntimeError("ya existe distinto en el EXT")
+                    _a_papelera(item)
+                    res["movidos"].append(f"{item} -> {destino}"); res["liberado"] += tam
+                except Exception as e:  # noqa: BLE001
+                    res["errores"].append(f"{item}: {e}")
+    _log(f"al EXT: {len(res['movidos'])} movidos, {len(res['errores'])} errores, {res['liberado'] // 2**20} MB")
+    return res
+
+
 def limpieza_profunda(ordenar=True):
     import organizador
     t = TAREAS["limpieza"] = {"fase": "Buscando archivos que sobran", "pct": 5, "error": None, "fin": False}
@@ -1000,6 +1056,9 @@ def limpieza_profunda(ordenar=True):
                         res["ordenados"][r.name] = o["movidos"]
                 except Exception:  # noqa: BLE001  (p. ej. HTTPException de una carpeta protegida)
                     pass
+            t.update(fase="Pasando al EXT lo ya ordenado", pct=90)
+            res["al_ext"] = pasar_al_ext()
+            res["liberado"] += res["al_ext"]["liberado"]
         _log(f"limpieza profunda: {len(res['basura'])} restos, {len(res['duplicados'])} duplicados, "
              f"{res['vacias']} carpetas vacías, ordenados {res['ordenados']}, {res['liberado'] // 2**20} MB a la Papelera")
         with _lock:
