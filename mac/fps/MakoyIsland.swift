@@ -316,14 +316,16 @@ final class Isla: ObservableObject {
     @Published var aviso: Aviso?
     @Published var historial: [Aviso] = []
     @Published var panel = false { didSet { if panel != oldValue { ajustarEspectro() } } }
-    func ajustarEspectro() { if panel && cancion?.sonando == true { espectro.iniciar() } else { espectro.parar() } }  // audio real solo con la isla grande abierta
+    func ajustarEspectro() { if panel && cancion?.sonando == true && !musica { espectro.iniciar() } else { espectro.parar() } }  // audio real solo con la isla grande abierta
     @Published var juegos: [String] = []
     @Published var flActivo = false
     // modo del Mac (Modo juego / Modo música del Dock): ~/Documents/Makoy/modo.txt
-    @Published var modo = "normal"
+    @Published var modo = "normal" { didSet { if modo != oldValue { ajustarEspectro() } } }
     func leerModo() { let m = ((try? String(contentsOf: home.appendingPathComponent("Documents/Makoy/modo.txt"), encoding: .utf8)) ?? "normal").trimmingCharacters(in: .whitespacesAndNewlines); if m != modo { modo = m } }
     /// modo juego (o un juego abierto): solo icono del juego y FPS
     var ligero: Bool { juego != nil || modo == "juego" }
+    /// modo música: todo para FL. Sin espectro (su tap de audio compite con FL) ni sondeo de juegos; FL sigue visible
+    var musica: Bool { modo == "musica" }
     @Published var foco = "spotify"
     @Published var bandeja: [URL] = []
     @Published var ext: (Double, Double)?
@@ -1311,7 +1313,10 @@ final class App: NSObject, NSApplicationDelegate {
         Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.isla.sondearActividades() }
         }.tolerance = 1
-        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.isla.refrescarJuego() }.tolerance = 0.5
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            guard let s = self, !s.isla.musica else { return }
+            s.isla.refrescarJuego()
+        }.tolerance = 0.5
         var tic = 0
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             guard let s = self else { return }
@@ -1322,7 +1327,7 @@ final class App: NSObject, NSApplicationDelegate {
             if tic % 2 == 0 { s.isla.leerModo(); if !s.isla.ligero { s.isla.refrescarFL() } }
             if tic % 5 == 0 { vigilarExportar() }
         }.tolerance = 0.25
-        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in guard let s = self, !s.isla.ligero else { return }; s.isla.juegos = listaJuegos() }
+        Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in guard let s = self, !s.isla.ligero, !s.isla.musica else { return }; s.isla.juegos = listaJuegos() }
         Timer.scheduledTimer(withTimeInterval: 120, repeats: true) { _ in vigilarSistema() }.tolerance = 30
         // el ratón ya no se sondea siempre: solo se mira cuando se mueve, y solo con un temporizador rápido
         // mientras está cerca del notch o de los bordes (o hay algo abierto). Lejos de ahí, gasto cero

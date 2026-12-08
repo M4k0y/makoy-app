@@ -151,7 +151,7 @@ class InstaladorTest(Base):
             instalador.COLA.join()  # la carpeta vigilada solo encola: lo instala el trabajador
         finally:
             instalador.destinos = orig
-        self.assertTrue((self.d["vst3"] / "Pez.vst3").is_dir())
+        self.assertTrue((self.d["vst3"] / "Pez.vst3").is_dir())  # (un .vst3 suelto se mueve: no queda original)
 
 
 class ContrasenasTest(Base):

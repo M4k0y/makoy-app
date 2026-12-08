@@ -652,8 +652,10 @@ def _terminar(t, r):
     try:
         if fin.get("tipo") == "apartar":
             p = Path(t["ruta"])
-            if p.exists():
-                os.rename(p, _libre(Path(fin["carpeta"]) / ("✓ Instalados" if r["ok"] else "✗ No instalados") / p.name))
+            if p.exists() and r["ok"]:  # instalado: el original ya no hace falta (a la Papelera, se puede recuperar)
+                _papelera(p)
+            elif p.exists():
+                os.rename(p, _libre(Path(fin["carpeta"]) / "✗ No instalados" / p.name))
         elif fin.get("tipo") == "borrar":
             d = Path(fin["dir"])
             if d.name.startswith("subida_") and d.parent.name == ".makoy_tmp":  # solo copias subidas desde la página
@@ -759,7 +761,7 @@ _hilo = None
 
 PENDIENTES_F = HOME / "Documents" / "Makoy" / "instalador_pendientes.json"
 PEND = []  # «Por instalar»: instaladores que haces tú (piden la contraseña del Mac), con dónde va cada cosa
-_VIGILADAS = [Path("/Applications"), HOME / "Applications"] + [
+_VIGILADAS = [Path("/Applications")] + [  # ~/Applications no: ahí compila Makoy sus propias apps
     b / "Library" / "Audio" / "Plug-Ins" / x for b in (Path("/"), HOME) for x in ("VST3", "Components", "VST", "CLAP")]
 
 
@@ -819,11 +821,49 @@ def _por_terminar(src: Path, t, tipo):
     if code:
         raise OSError(f"no se pudo guardar {src.name}: {msg.strip()[:200]}")
     _sin_cuarentena(copia)
+    extras = _extras(src, base / "Extras")
     with _cola_lock:
         PEND.append({"id": base.name, "nombre": src.name, "tipo": "pkg" if copia.suffix.lower() in (".pkg", ".mpkg") else "app",
-                     "origen": t.nombre, "ruta": str(copia), "estado": "listo", "donde": _donde(copia), "resultado": []})
+                     "origen": t.nombre, "ruta": str(copia), "estado": "listo", "donde": _donde(copia), "resultado": [],
+                     "extras": extras})
     _guardar_pend()
     t.ok(tipo, src.stem, "en «Por instalar»: dale a Instalar cuando quieras")
+
+
+def _clase(n: str, es_dir=False):
+    s = Path(n).suffix.lower()
+    if s in (".pkg", ".mpkg", ".dmg") or (s == ".app" and INSTALADOR_APP.search(n)):
+        return "instalador"
+    if s in BUNDLES:
+        return "plugin"
+    if s in (".txt", ".pdf", ".rtf", ".rtfd", ".md", ".html", ".htm", ".doc", ".docx"):
+        return "lee"
+    if s in AUDIO or s in (".fxp", ".fxb", ".vstpreset", ".aupreset", ".nmsv", ".vital", ".fst", ".h2p", ".bank"):
+        return "sonido"
+    if s in COMPRIMIDOS:
+        return "comprimido"
+    return "carpeta" if es_dir else "archivo"
+
+
+def _extras(src: Path, dest: Path):
+    """Lo que venía junto al instalador (instrucciones, presets, otro instalador…) y no se ha instalado solo:
+    se guarda al lado para que lo abras o lo arrastres. No incluye enlaces .url, basura, parches ni cosas de Windows."""
+    out = []
+    try:
+        hermanos = list(src.parent.iterdir())
+    except OSError:
+        return out
+    for x in sorted(hermanos):
+        n = x.name
+        if (x == src or n.startswith(".") or n in BASURA or x.is_symlink() or Path(n).suffix.lower() in (".url", ".webloc", ".nfo", ".sfv")
+                or PARCHE.search(n) or (WINDOWS.search(n) and "mac" not in n.lower())):
+            continue
+        if x.is_dir() and x.suffix.lower() in BUNDLES and not INSTALADOR_APP.search(n):
+            continue  # plugins sueltos: ya los coloca el instalador automático
+        dest.mkdir(parents=True, exist_ok=True)
+        if _run(["ditto", str(x), str(dest / n)])[0] == 0:
+            out.append({"nombre": n, "clase": _clase(n, x.is_dir())})
+    return out[:30]
 
 
 def _foto():
@@ -846,7 +886,7 @@ def _colocar(nuevos):
         x = Path(ruta)
         suf = x.suffix.lower()
         try:
-            if x.parent in (Path("/Applications"), HOME / "Applications") and suf == ".app":
+            if x.parent == Path("/Applications") and suf == ".app":
                 dst = d["app"] / x.name
                 if dst.exists():
                     _papelera(dst)
@@ -880,7 +920,9 @@ def _abrir_pendiente(x):
     except OSError:
         pass
     despues = _foto()
-    nuevos = [r for r, m in despues.items() if r not in antes or m > max(antes.get(r, 0), inicio - 2)]
+    # solo lo que no existía antes, o un plugin que el instalador ha sobrescrito (una actualización)
+    nuevos = [r for r, m in despues.items()
+              if r not in antes or (Path(r).suffix.lower() in BUNDLES and m > max(antes[r], inicio - 2))]
     resultado = _colocar(nuevos)
     with _cola_lock:
         x["resultado"] = resultado
@@ -1086,6 +1128,24 @@ def register(app):
         _admin(request)
         if not quitar(body.id):
             raise HTTPException(404, "Ese archivo ya no está esperando")
+        return {"ok": True}
+
+    class ExtraIn(BaseModel):
+        id: str
+        nombre: str
+        accion: str = "abrir"
+
+    @app.post("/api/instalador/extra")
+    def extra(body: ExtraIn, request: Request):
+        """Abre un archivo extra de una tarjeta, o lo enseña seleccionado en el Finder para arrastrarlo."""
+        _admin(request)
+        x = next((y for y in PEND if y["id"] == body.id), None)
+        if not x or body.nombre not in {e["nombre"] for e in x.get("extras", [])}:
+            raise HTTPException(404, "Ese archivo ya no está")
+        ruta = Path(x["ruta"]).parent / "Extras" / body.nombre
+        if not ruta.exists():
+            raise HTTPException(404, "Ese archivo ya no está")
+        _run(["open", "-R", str(ruta)] if body.accion == "finder" else ["open", str(ruta)], timeout=30)
         return {"ok": True}
 
     @app.post("/api/instalador/pendiente/{accion}")

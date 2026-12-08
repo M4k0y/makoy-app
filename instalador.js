@@ -22,7 +22,7 @@ function pintar(d) {
     (h.length ? h.map((r) => `<div class="item">
       <b class="${r.ok ? "ok" : "mal"}">${r.ok ? "✓" : "✗"}</b> <b>${esc(r.archivo)}</b>
       <span class="muted"> · ${new Date(r.fecha * 1000).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</span>
-      ${r.instalado.map((x) => `<p>${esc(x.tipo)}: ${esc(x.nombre)} → ${esc(corto(x.destino))}</p>`).join("")}
+      ${r.instalado.map((x) => `<p>${esc(x.tipo)}: ${esc(x.nombre)}${x.destino ? ` → ${esc(corto(x.destino))}` : ""}</p>`).join("")}
       ${(r.avisos || []).map((x) => `<p class="mal">${esc(x)}</p>`).join("")}
       ${r.error ? `<p class="mal">${esc(r.error)}</p>` : ""}
     </div>`).join("") : `<p class="muted">Aún no has instalado nada.</p>`);
@@ -108,6 +108,9 @@ $("recordadas").addEventListener("click", async (e) => {
 });
 $("ver-claves").addEventListener("change", verClaves);
 
+const ICONOS = { instalador: "📦", plugin: "🎛️", lee: "📄", sonido: "🎵", comprimido: "🗜️", carpeta: "📁", archivo: "📄" };
+const QUE = { instalador: "otro instalador: puede que también haga falta", plugin: "plugin", lee: "instrucciones: léelas antes",
+  sonido: "presets o sonidos", comprimido: "comprimido", carpeta: "carpeta", archivo: "archivo" };
 // ---- «Por instalar»: tarjetas con dónde va cada cosa y un botón por instalador
 let firmaPend = "";
 function pintarPend(lista) {
@@ -122,6 +125,11 @@ function pintarPend(lista) {
       <div><h3>${esc(x.nombre)}</h3><small>de ${esc(x.origen || "una descarga")}</small></div>
       <span class="estado ${esc(x.estado)}">${esc(etiqueta[x.estado] || x.estado)}</span></header>
     <ul>${(x.donde || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+    ${(x.extras || []).length ? `<div class="extras"><small>También venía${x.extras.length > 1 ? "n" : ""} con él:</small>
+      ${x.extras.map((e) => `<div class="extra"><span class="ico-p" aria-hidden="true">${ICONOS[e.clase] || "📄"}</span>
+        <span class="grow">${esc(e.nombre)}<small> · ${esc(QUE[e.clase] || "Archivo")}</small></span>
+        <button data-extra="abrir" data-id="${esc(x.id)}" data-n="${esc(e.nombre)}">Abrir</button>
+        <button data-extra="finder" data-id="${esc(x.id)}" data-n="${esc(e.nombre)}" title="Lo enseña seleccionado en el Finder para que lo arrastres">Mostrar en Finder</button></div>`).join("")}</div>` : ""}
     ${x.estado === "revisar" ? `<p class="mal" style="margin:0">Si lo has instalado bien, dale a «Ya está»; si no, ábrelo otra vez.</p>` : ""}
     <div class="bar">
       ${x.estado === "abierto" ? "" : `<button class="primary" data-pend="abrir" data-id="${esc(x.id)}" ${abierto ? "disabled" : ""}>${x.estado === "revisar" ? "Abrir otra vez" : "Instalar"}</button>`}
@@ -131,6 +139,11 @@ function pintarPend(lista) {
 }
 
 $("pend").addEventListener("click", async (e) => {
+  const x = e.target.closest("button[data-extra]");
+  if (x) {
+    try { await post("/api/instalador/extra", { id: x.dataset.id, nombre: x.dataset.n, accion: x.dataset.extra }); } catch (err) { aviso(err.message, true); }
+    return;
+  }
   const b = e.target.closest("button[data-pend]");
   if (!b) return;
   b.disabled = true;
