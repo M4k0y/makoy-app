@@ -5,10 +5,11 @@ cd "$(dirname "$0")/.."
 app="${MAKOY_APP_DIR:-$HOME/Applications}/Cajón.app"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/cajon-build.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-swiftc -O mac/Cajon.swift -o "$tmp/Cajon" -target arm64-apple-macos13.0
+swiftc -O -parse-as-library mac/Cajon.swift mac/CajonFL.swift -o "$tmp/Cajon" -target arm64-apple-macos13.0
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 mv "$tmp/Cajon" "$app/Contents/MacOS/Cajon"
 rm -f "$app/Contents/Resources/Cuprum.ttf" "$app/Contents/Resources/OFL.txt"
+cp mac/cajon_fl/device_Cajon.py "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

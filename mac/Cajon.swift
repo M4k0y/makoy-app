@@ -214,6 +214,17 @@ final class Estado: ObservableObject {
     @Published var busca = ""
     @Published var abiertos: Set<String> = []
     @Published var aviso: String?
+    @Published var recientes: [String] = ajustes.stringArray(forKey: "recientes") ?? []
+
+    /// Lo último que has arrastrado a FL, para tenerlo a mano en ★.
+    func usado(_ i: Item) {
+        DispatchQueue.main.async {
+            self.recientes.removeAll { $0 == i.id }
+            self.recientes.insert(i.id, at: 0)
+            if self.recientes.count > 12 { self.recientes.removeLast(self.recientes.count - 12) }
+            ajustes.set(self.recientes, forKey: "recientes")
+        }
+    }
 
     let cache = supportDir.appendingPathComponent("indice.json")
 
@@ -291,6 +302,7 @@ struct Raiz: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            BarraFL(e: e)
             cabecera
             buscador
             Rectangle().fill(t.borde.opacity(0.6)).frame(height: 1)
@@ -381,7 +393,8 @@ struct Raiz: View {
         switch e.pestana {
         case .favs:
             let d = e.todos
-            return [("", e.favs.compactMap { d[$0] })]
+            let rec = e.recientes.filter { !e.favs.contains($0) }.compactMap { d[$0] }
+            return [("", e.favs.compactMap { d[$0] }), ("Recientes", rec)].filter { $0.0.isEmpty || !$0.1.isEmpty }
         case .instr, .fx:
             let tipo: Tipo = e.pestana == .instr ? .instr : .fx
             var orden: [String] = []; var g: [String: [Item]] = [:]
@@ -404,7 +417,7 @@ struct Raiz: View {
         let secs = secciones
         return ScrollView(.vertical, showsIndicators: true) {
             LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                if e.pestana == .favs && e.busca.isEmpty && (secs.first?.1.isEmpty ?? true) { vacio }
+                if e.pestana == .favs && e.busca.isEmpty && (secs.first?.1.isEmpty ?? true) && secs.count < 2 { vacio }
                 ForEach(secs, id: \.0) { titulo, items in
                     Section(header: cabeceraSeccion(titulo, items.count)) {
                         if titulo.isEmpty || !e.abiertos.contains("-" + titulo) {
@@ -496,7 +509,7 @@ struct Fila: View {
         .background(encima ? t.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { encima = $0 }
-        .onDrag { NSItemProvider(object: i.url as NSURL) }
+        .onDrag { e.usado(i); return NSItemProvider(object: i.url as NSURL) }
         .contextMenu {
             Button(e.esFav(i) ? "Quitar de favoritos" : "Añadir a favoritos") { e.alternarFav(i) }
             Button("Mostrar en el Finder") { NSWorkspace.shared.activateFileViewerSelecting([i.url]) }
@@ -540,9 +553,15 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { ajustes.set(newValue.rawValue, forKey: "lado"); colocar(animado: false) }
     }
     var siempre: Bool { ajustes.bool(forKey: "siempre") }
+    var flAbierto = false
+    @objc func cambioFL() {
+        flAbierto = !NSRunningApplication.runningApplications(withBundleIdentifier: flID).isEmpty
+        cambioApp()
+    }
     var fijo: Bool { ajustes.bool(forKey: "fijo") }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        ajustes.register(defaults: ["fijo": true])  // por defecto se queda abierto; «Dejar abierto» en el menú lo cambia
         panel = Panel(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         configurar(panel)
         panel.becomesKeyOnlyIfNeeded = true
@@ -558,8 +577,12 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.button?.image = NSImage(systemSymbolName: "square.stack.3d.down.right", accessibilityDescription: "Cajón")
         let m = NSMenu(); m.delegate = self; item.menu = m
 
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(cambioApp),
-                                                          name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(self, selector: #selector(cambioApp), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        nc.addObserver(self, selector: #selector(cambioFL), name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        nc.addObserver(self, selector: #selector(cambioFL), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        flAbierto = !NSRunningApplication.runningApplications(withBundleIdentifier: flID).isEmpty
+        _ = puente
         NotificationCenter.default.addObserver(self, selector: #selector(pantallas),
                                                name: NSApplication.didChangeScreenParametersNotification, object: nil)
         Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { [weak self] _ in self?.vigilarRaton() }
@@ -619,10 +642,14 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.setFrame(m.abierto, display: true)
     }
 
+    /// Se queda mientras FL esté abierto; solo se aparta si pasas a otra app con ventanas (navegador, Finder…).
+    /// Las ventanas de plugins, los hosts de AU y las apps de la barra de menús no lo esconden.
     var visible: Bool {
         if siempre { return true }
-        let f = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-        return f == flID || f == Bundle.main.bundleIdentifier
+        guard flAbierto else { return false }
+        guard let f = NSWorkspace.shared.frontmostApplication else { return true }
+        if f.bundleIdentifier == flID || f.bundleIdentifier == Bundle.main.bundleIdentifier { return true }
+        return f.activationPolicy != .regular
     }
 
     @objc func cambioApp() {
@@ -630,7 +657,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             asa.orderFrontRegardless()
             if abierto || fijo { abrir() }
         } else {
-            cerrar(); asa.orderOut(nil)
+            cerrar(forzar: true); asa.orderOut(nil)
         }
     }
 
@@ -648,8 +675,8 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         asa.orderOut(nil)
     }
 
-    func cerrar() {
-        guard abierto, !fijo else { return }
+    func cerrar(forzar: Bool = false) {
+        guard abierto, forzar || !fijo else { return }
         abierto = false
         let estabaKey = panel.isKeyWindow
         NSAnimationContext.runAnimationGroup({ c in c.duration = 0.1; panel.animator().alphaValue = 0 }) {
@@ -657,12 +684,13 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if self.visible { self.asa.orderFrontRegardless() }
         }
         // Devuelve el teclado a FL para que el espacio y los atajos sigan funcionando.
-        if estabaKey, let fl = NSRunningApplication.runningApplications(withBundleIdentifier: flID).first {
+        if estabaKey, !forzar, let fl = NSRunningApplication.runningApplications(withBundleIdentifier: flID).first {
             fl.activate()
         }
     }
 
     func vigilarRaton() {
+        if abierto && fijo { return }
         guard visible else { return }
         let m = NSEvent.mouseLocation
         let botones = NSEvent.pressedMouseButtons != 0
@@ -703,6 +731,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         op("Abrir al iniciar sesión", #selector(alternarInicio), SMAppService.mainApp.status == .enabled)
         m.addItem(.separator())
         op("Volver a leer plugins", #selector(recargar))
+        op(puente.scriptInstalado ? "Reinstalar el script en FL" : "Instalar el script en FL", #selector(instalarFL))
         let s = NSMenuItem(title: "Salir de Cajón", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         m.addItem(s)
     }
@@ -721,6 +750,10 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch { estado.avisar("No se pudo cambiar el inicio automático: \(error.localizedDescription)") }
     }
     @objc func recargar() { estado.recargar() }
+    @objc func instalarFL() {
+        if let err = puente.instalarScript() { estado.avisar("No se pudo instalar: \(err)") }
+        else { estado.avisar("Script instalado. Reinicia FL Studio para conectarlo.") }
+    }
 }
 
 /// Raya de 5 px en el borde de la pantalla: lo único que se ve con Cajón cerrado.
@@ -732,8 +765,13 @@ struct Asa: View {
     }
 }
 
-let app = NSApplication.shared
-let delegado = App()
-app.delegate = delegado
-app.setActivationPolicy(.accessory)
-app.run()
+@main
+enum Arranque {
+    static let delegado = App()
+    static func main() {
+        let app = NSApplication.shared
+        app.delegate = delegado
+        app.setActivationPolicy(.accessory)
+        app.run()
+    }
+}
