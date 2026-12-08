@@ -938,6 +938,8 @@ import apis_gratis  # noqa: E402  APIs públicas gratuitas sin clave (tiempo, m�
 apis_gratis.register(app)
 import captacion  # noqa: E402  Captación: negocios sin web (OpenStreetMap) → Caja, con mensaje listo
 captacion.register(app)
+import instalador  # noqa: E402  Mac › Instalador: dmg/pkg/zip/rar → apps y plugins en el EXT, sin preguntas
+instalador.register(app)
 
 
 app.mount("/files", StaticFiles(directory=LIBRARY), name="files")

@@ -64,6 +64,7 @@ MODULES.inicio = async el => {
   <div id="homeRec"></div><div id="homeProj"></div>
   <div class="grid2">
     <div class="card" id="homeHoy" hidden></div>
+    <div class="card" id="homeInst"></div>
     <div class="card" id="homeCapt" hidden></div>
     <div class="card"><h3 style="margin:0 0 8px">Tu agenda · ${allSoon.length}</h3>
       ${allSoon.length ? `<div class="list" id="homeAgenda" style="grid-template-columns:minmax(0,1fr)">${agendaRows(false)}</div>${allSoon.length > 4 ? `<button class="ghost" id="homeAgendaMore" aria-expanded="false" style="margin-top:10px">Ver los ${allSoon.length} pendientes</button>` : ""}`
@@ -118,6 +119,7 @@ MODULES.inicio = async el => {
       const r = await (await fetch("/api/nube/liberar", {method: "POST"})).json(); toast(`Liberados ${gb(r.freed)}`); nubeShow(r); }; };
   fetch("/api/nube").then(r => r.ok && r.json()).then(n => n && nubeShow(n)).catch(() => {});
   homeHoy(el);
+  homeInstalador(el);
   homeCaptacion(el);
   el.querySelector("#lanBtn").onclick = async () => {
     const show = async info => {
@@ -173,6 +175,46 @@ async function homeCaptacion(el) {
   };
 }
 /* Tarjeta «Hoy»: APIs gratuitas (apis_gratis.py). Solo Álvaro: a los amigos la ruta les da 403 y la tarjeta no aparece. */
+/* Cuadro «Instalar»: sueltas dmg, pkg, zip o rar y van a la cola del Instalador (instalador.py), uno detrás de otro. */
+async function homeInstalador(el) {
+  const box = el.querySelector("#homeInst");
+  if (!box) return;
+  box.innerHTML = `<div class="lrow" style="gap:8px"><h3 class="grow" style="margin:0">Instalar</h3><a class="ghost" href="/app/instalador">Abrir Instalador</a></div>
+    <label id="instZona" style="display:block;margin-top:10px;padding:18px;border:1.5px dashed var(--line, #333);border-radius:14px;text-align:center;cursor:pointer">
+      <input type="file" multiple hidden><b>Suelta aquí dmg, pkg, zip o rar</b><br><small class="meta">Se instala solo en su sitio del EXT, de uno en uno.</small></label>
+    <p class="meta" id="instEstado" style="margin:8px 0 0"></p>`;
+  const zona = box.querySelector("#instZona"), estado = box.querySelector("#instEstado"), cola = [];
+  const refrescar = async () => {
+    try {
+      const d = await (await fetch("/api/instalador")).json();
+      const partes = [d.en_curso && `Instalando ${esc(d.en_curso)}`, d.cola?.length && `${d.cola.length} en cola`,
+        d.esperan?.length && `<a href="/app/instalador">${d.esperan.length} necesitan contraseña</a>`].filter(Boolean);
+      if (!cola.length) estado.innerHTML = partes.join(" · ");
+    } catch { /* sin conexión */ }
+  };
+  const siguiente = async () => {
+    const f = cola[0];
+    if (!f) return refrescar();
+    estado.textContent = `Subiendo ${f.name}${cola.length > 1 ? ` (quedan ${cola.length - 1})` : ""}…`;
+    try {
+      const r = await fetch(`/api/instalador/subir?nombre=${encodeURIComponent(f.name)}`, {method: "POST", body: f});
+      if (!r.ok) toast(`${f.name}: ${(await r.json().catch(() => ({}))).detail || "no se ha podido subir"}`);
+    } catch { toast(`${f.name}: no se ha podido subir`); }
+    cola.shift(); siguiente();
+  };
+  const meter = fs => { const vacia = !cola.length; cola.push(...fs); if (vacia) siguiente(); };
+  for (const ev of ["dragenter", "dragover"]) zona.addEventListener(ev, e => { e.preventDefault(); zona.style.borderColor = "var(--text, #fff)"; });
+  for (const ev of ["dragleave", "drop"]) zona.addEventListener(ev, () => { zona.style.borderColor = ""; });
+  zona.addEventListener("drop", e => {
+    e.preventDefault();
+    const fs = [...e.dataTransfer.files], sueltos = fs.filter(f => /\.(app|vst3|component|vst|clap)$/i.test(f.name));
+    if (sueltos.length) toast("Las apps y plugins sin comprimir suéltalos en la app Instalador");
+    meter(fs.filter(f => !sueltos.includes(f)));
+  });
+  zona.querySelector("input").onchange = e => meter([...e.target.files]);
+  refrescar();
+  const t = setInterval(() => box.isConnected ? refrescar() : clearInterval(t), 4000);
+}
 async function homeHoy(el) {
   const box = el.querySelector("#homeHoy");
   let d;

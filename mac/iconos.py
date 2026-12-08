@@ -123,7 +123,13 @@ def optimizador(d):  # velocímetro: arco y aguja
     d.ellipse(k(452, 540, 572, 660), fill=BLANCO)
 
 
-APPS = {"Launcher": launcher, "Optimizador": optimizador, "Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
+def instalador(d):  # flecha hacia abajo entrando en una bandeja
+    linea(d, [k(512, 230), k(512, 600)])
+    linea(d, [k(372, 470), k(512, 610), k(652, 470)])
+    linea(d, [k(272, 560), k(272, 760), k(752, 760), k(752, 560)])
+
+
+APPS = {"Instalador": instalador, "Launcher": launcher, "Optimizador": optimizador, "Sede": sede, "DevHub": devhub, "DevHubGitHub": devhubgit, "Arena": arena,
         "Boveda": boveda, "Caja": caja, "Despierto": despierto, "Dormir": dormir, "Studio": studio}
 
 

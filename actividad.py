@@ -281,8 +281,9 @@ def _actividad():
         grupo = grupos["claude" if tipo == "claude-sesion" else tipo]
         grupo["tareas"].append({
             "id": clave, "titulo": titulo, "origen": origen, "transcurrido": segundos,
-            "restante": max(0, round(tipica - segundos)),
-            "progreso": min(95, int(100 * segundos / tipica)),
+            # una sesión de Claude Code abierta no tiene un final previsible: sin % ni tiempo inventados
+            "restante": 0 if tipo == "claude-sesion" else max(0, round(tipica - segundos)),
+            "progreso": None if tipo == "claude-sesion" else min(95, int(100 * segundos / tipica)),
         })
     for grupo in grupos.values():
         grupo["restante"] = max((t["restante"] for t in grupo["tareas"]), default=0)

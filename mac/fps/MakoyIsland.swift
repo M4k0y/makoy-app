@@ -257,8 +257,9 @@ final class Isla: ObservableObject {
         defer { sondeando = false }
         async let ai = try? MakoyLocal.request("/api/actividad")
         async let downloads = try? MakoyLocal.request("/api/mac/descargas")
+        async let installer = try? MakoyLocal.request("/api/instalador")
         async let slow: Void = sondearSedeYModo()
-        let (activity, transfers, _) = await (ai, downloads, slow)
+        let (activity, transfers, inst, _) = await (ai, downloads, installer, slow)
         guard panel else { return }
         ecosistema = activity as? [String: Any]
         var lines = MakoyLocal.rows(transfers, "items").filter { $0["estado"] as? String == "active" }.map { row in
@@ -266,6 +267,16 @@ final class Isla: ObservableObject {
             let done = row["hecho"] as? Double ?? 0
             let progress = total > 0 ? "\(Int(min(100, max(0, done / total * 100)))) %" : "calculando tamaño"
             return "↓ \(row["nombre"] as? String ?? "Descarga") · \(progress)"
+        }
+        if let i = inst as? [String: Any] {  // Instalador: lo que se instala ahora, con su % real, y lo que espera
+            if let nombre = i["en_curso"] as? String {
+                let p = i["progreso"] as? [String: Any]
+                let pct = (p?["pct"] as? Int).map { " · \($0) %" } ?? ""
+                lines.append("⤓ \(nombre)\(p?["fase"] != nil ? " · \(p!["fase"] as! String)" : "")\(pct)")
+            }
+            let cola = (i["cola"] as? [Any])?.count ?? 0, esperan = (i["esperan"] as? [Any])?.count ?? 0
+            if cola > 0 { lines.append("Instalador · \(cola) en cola") }
+            if esperan > 0 { lines.append("Instalador · \(esperan) necesitan contraseña") }
         }
         lines += encargosActivos
         if modoAPI || modo == "juego" { lines.append("Modo juego activo") }
@@ -627,7 +638,8 @@ struct Vista: View {
                     Image(nsImage: icono(u.path)).resizable().interpolation(.high).frame(width: 22, height: 22)
                 } else if let c = isla.cancion, c.sonando {
                     AsyncImage(url: URL(string: c.portada)) { $0.resizable() } placeholder: { Image(systemName: "music.note").foregroundColor(.green) }
-                        .frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .scaledToFill().frame(width: 26, height: 26).clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .offset(x: 4)  // centrada en el hueco negro (izq + 6 px hasta el notch); no cambia el tamaño de la isla
                 }
             }.frame(width: isla.izq, alignment: .trailing)
             Color.clear.frame(width: notchW + 12)
@@ -875,7 +887,10 @@ struct Vista: View {
         let tasks = groups.flatMap { group in
             MakoyLocal.rows(group, "tareas").map { task in (group["nombre"] as? String ?? "IA", task) }
         }
-        let total = tasks.compactMap { $0.1["progreso"] as? Int }.reduce(0, +) / max(tasks.count, 1)
+        // solo las tareas con % real (encargos, compilaciones…); las sesiones de Claude abiertas van en una línea aparte
+        let medibles = tasks.filter { $0.1["progreso"] as? Int != nil }
+        let sesiones = tasks.count - medibles.count
+        let total = medibles.compactMap { $0.1["progreso"] as? Int }.reduce(0, +) / max(medibles.count, 1)
         return VStack(alignment: .leading, spacing: 5) {
             HStack {
                 Text("Ecosistema").fontWeight(.semibold)
@@ -884,12 +899,22 @@ struct Vista: View {
                     .buttonStyle(.plain).foregroundStyle(.cyan)
             }
             if let state = isla.ecosistema, state["deteccion_disponible"] as? Bool != false {
-                taskProgress("Total · \(tasks.count) tareas", total, state["restante"] as? Int ?? 0)
-                ForEach(Array(tasks.enumerated()), id: \.offset) { _, entry in
+                if medibles.count > 1 {
+                    taskProgress("Total · \(medibles.count) tareas", total, state["restante"] as? Int ?? 0)
+                }
+                ForEach(Array(medibles.enumerated()), id: \.offset) { _, entry in
                     let (name, task) = entry
                     taskProgress("\(name) · \(task["titulo"] as? String ?? "Tarea")",
                                  task["progreso"] as? Int ?? 0, task["restante"] as? Int ?? 0)
                 }
+                if sesiones > 0 {
+                    HStack {
+                        Image(systemName: "terminal").opacity(0.7)
+                        Text(sesiones == 1 ? "Claude Code · 1 sesión abierta" : "Claude Code · \(sesiones) sesiones abiertas")
+                        Spacer()
+                    }.opacity(0.8)
+                }
+                if tasks.isEmpty { Text("Nada en marcha").opacity(0.55) }
             } else {
                 Text("Actividad sin datos").opacity(0.65)
             }

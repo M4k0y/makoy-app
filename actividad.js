@@ -34,12 +34,17 @@
   function tarea(t) {
     const item = elemento("div", "", "task");
     const fila = elemento("div", "", "row");
+    const origen = t.origen ? `${t.origen} · ` : "";
+    if (t.progreso == null) {  // sesiones abiertas: no tienen % real
+      fila.append(elemento("strong", t.titulo), elemento("span", `Abierta · ${tiempo(t.transcurrido)}`, "numbers"));
+      item.append(fila);
+      return item;
+    }
     const barra = elemento("progress");
     barra.max = 100;
     barra.value = t.progreso;
     barra.setAttribute("aria-label", `Progreso estimado de ${t.titulo}`);
     fila.append(elemento("strong", t.titulo), elemento("span", `${t.progreso}%`, "numbers"));
-    const origen = t.origen ? `${t.origen} · ` : "";
     item.append(fila, barra, elemento("small", `${origen}${tiempo(t.transcurrido)} transcurridos · ${restante(t.restante)}`, "numbers"));
     return item;
   }
