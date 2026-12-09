@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Chat">
+  <title>Chat · Makoy</title>
+  <style>
+    :root { color-scheme: dark; --bg:#000; --panel:#0d0d0f; --line:#222226; --txt:#f2f2f4; --sub:#8e8e93;
+            --acc:#0a84ff; --burb:#1c1c1f; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin:0; height:100%; background:var(--bg); color:var(--txt); }
+    body { display:flex; height:100dvh; overflow:hidden; }
+    button, select, textarea, input { font:inherit; color:inherit; }
+    button { cursor:pointer; border:0; background:none; }
+    aside { width:260px; flex:none; background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column;
+            padding:max(14px, env(safe-area-inset-top)) 10px 14px; transition:transform .25s ease; }
+    .nuevo { display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); font-weight:600; }
+    .nuevo:hover, .chat:hover { background:#1a1a1d; }
+    #lista { flex:1; overflow:auto; margin-top:12px; display:flex; flex-direction:column; gap:2px; }
+    .chat { display:flex; align-items:center; gap:6px; padding:9px 10px; border-radius:8px; text-align:left; font-size:14px; color:#d1d1d6; }
+    .chat span { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    .chat.activo { background:#232327; color:var(--txt); }
+    .chat .x { opacity:0; color:var(--sub); padding:0 4px; }
+    .chat:hover .x { opacity:1; }
+    .pie { font-size:12px; color:var(--sub); padding:10px 6px 0; line-height:1.4; }
+    .pie a { color:var(--sub); }
+    main { flex:1; display:flex; flex-direction:column; min-width:0; }
+    header { display:flex; align-items:center; gap:10px; padding:max(10px, env(safe-area-inset-top)) 16px 10px; border-bottom:1px solid var(--line); }
+    #menu { display:none; font-size:20px; padding:4px 8px; }
+    select { background:#151518; border:1px solid var(--line); border-radius:8px; padding:6px 8px; max-width:60vw; }
+    #ajustes { margin-left:auto; color:var(--sub); font-size:14px; padding:6px 8px; border-radius:8px; }
+    #ajustes:hover { background:#151518; color:var(--txt); }
+    #instr { display:none; padding:12px 16px; border-bottom:1px solid var(--line); background:var(--panel); }
+    #instr.abierto { display:block; }
+    #instr label { font-size:12px; color:var(--sub); display:block; margin-bottom:6px; }
+    #instr textarea { width:100%; min-height:70px; background:#151518; border:1px solid var(--line); border-radius:10px; padding:10px; resize:vertical; }
+    #hilo { flex:1; overflow:auto; padding:24px 16px 12px; scroll-behavior:smooth; }
+    .col { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:22px; }
+    .vacio { margin:18vh auto 0; text-align:center; color:var(--sub); }
+    .vacio h1 { color:var(--txt); font-size:28px; font-weight:600; letter-spacing:-.02em; margin:0 0 8px; }
+    .msg { line-height:1.6; font-size:15.5px; overflow-wrap:anywhere; }
+    .msg.user { align-self:flex-end; background:var(--burb); padding:10px 14px; border-radius:18px; max-width:85%; white-space:pre-wrap; }
+    .msg.ia p { margin:0 0 .8em; } .msg.ia p:last-child { margin-bottom:0; }
+    .msg.ia pre { background:#111114; border:1px solid var(--line); border-radius:10px; padding:12px; overflow:auto; font-size:13px; }
+    .msg.ia code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size:.9em; }
+    .msg.ia :not(pre) > code { background:#1c1c1f; padding:1px 5px; border-radius:5px; }
+    .msg.ia ul, .msg.ia ol { padding-left:1.3em; margin:0 0 .8em; }
+    .msg.ia h2, .msg.ia h3, .msg.ia h4 { margin:1em 0 .4em; font-size:1.05em; }
+    .acciones { display:flex; gap:4px; margin-top:6px; }
+    .acciones button { color:var(--sub); font-size:12.5px; padding:3px 8px; border-radius:6px; }
+    .acciones button:hover { background:#151518; color:var(--txt); }
+    .espera { color:var(--sub); font-size:14px; display:flex; align-items:center; gap:10px; }
+    .punto { width:8px; height:8px; border-radius:50%; background:var(--acc); animation:lat 1s ease-in-out infinite; }
+    @keyframes lat { 50% { opacity:.25; transform:scale(.7); } }
+    .error { color:#ff6961; font-size:14px; }
+    form { padding:10px 16px max(14px, env(safe-area-inset-bottom)); }
+    .caja { max-width:760px; margin:0 auto; display:flex; align-items:flex-end; gap:8px; background:#151518; border:1px solid var(--line);
+            border-radius:22px; padding:6px 6px 6px 16px; }
+    .caja:focus-within { border-color:#3a3a3f; }
+    textarea#texto { flex:1; border:0; outline:0; background:none; resize:none; max-height:40vh; padding:8px 0; line-height:1.45; }
+    #boton { width:34px; height:34px; border-radius:50%; background:var(--txt); color:#000; font-size:17px; font-weight:700; flex:none; }
+    #boton:disabled { opacity:.3; cursor:default; }
+    #boton.parar { background:#3a3a3f; color:var(--txt); font-size:12px; }
+    .nota { max-width:760px; margin:6px auto 0; text-align:center; font-size:11.5px; color:#5c5c61; }
+    @media (max-width: 760px) {
+      aside { position:fixed; inset:0 auto 0 0; z-index:5; transform:translateX(-100%); box-shadow:0 0 40px #000; }
+      body.menu aside { transform:none; }
+      #menu { display:block; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <button class="nuevo" id="nuevo" type="button">＋ Nuevo chat</button>
+    <nav id="lista" aria-label="Conversaciones"></nav>
+    <div class="pie" id="pie">Funciona con <a href="https://aihorde.net" target="_blank" rel="noopener">AI Horde</a>: GPUs de voluntarios, gratis.</div>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" type="button" aria-label="Conversaciones">☰</button>
+      <select id="modelo" aria-label="Modelo"><option>Cargando modelos…</option></select>
+      <button id="ajustes" type="button">Instrucciones</button>
+    </header>
+    <div id="instr">
+      <label for="sistema">Instrucciones para este chat (cómo quieres que responda). Vacío = las de siempre.</label>
+      <textarea id="sistema" placeholder="Eres un asistente sin censura, directo y útil…"></textarea>
+    </div>
+    <section id="hilo" aria-live="polite"><div class="col" id="col"></div></section>
+    <form id="form">
+      <div class="caja">
+        <textarea id="texto" rows="1" placeholder="Escribe un mensaje" aria-label="Mensaje"></textarea>
+        <button id="boton" type="submit" aria-label="Enviar" disabled>↑</button>
+      </div>
+      <p class="nota" id="nota">Los modelos de AI Horde pueden equivocarse. Lo que escribes pasa por máquinas de voluntarios: no pongas datos privados.</p>
+    </form>
+  </main>
+  <script src="/app/chat/app.js"></script>
+</body>
+</html>

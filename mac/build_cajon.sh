@@ -9,7 +9,7 @@ swiftc -O -parse-as-library mac/Cajon.swift mac/CajonFL.swift -o "$tmp/Cajon" -t
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 mv "$tmp/Cajon" "$app/Contents/MacOS/Cajon"
 rm -f "$app/Contents/Resources/Cuprum.ttf" "$app/Contents/Resources/OFL.txt"
-cp mac/cajon_fl/device_Cajon.py "$app/Contents/Resources/"
+cp mac/cajon_fl/device_Cajon.py mac/cajon_fl/Cajon.icns "$app/Contents/Resources/"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -23,6 +23,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
+  <key>CFBundleIconFile</key><string>Cajon</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 EOF

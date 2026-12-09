@@ -561,7 +561,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var fijo: Bool { ajustes.bool(forKey: "fijo") }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        ajustes.register(defaults: ["fijo": true])  // por defecto se queda abierto; «Dejar abierto» en el menú lo cambia
+        ajustes.register(defaults: ["fijo": false])  // escondido: se abre al llevar el ratón a la esquina de abajo; «Dejar abierto» en el menú lo fija
         panel = Panel(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         configurar(panel)
         panel.becomesKeyOnlyIfNeeded = true
@@ -631,9 +631,9 @@ final class App: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let v = ventanaFL() ?? pantalla.frame
         let x = lado == .derecha ? v.maxX - ancho : v.minX
         let a = NSRect(x: x, y: v.minY, width: ancho, height: v.height)
-        let hAsa: CGFloat = 110
+        let hAsa: CGFloat = 70  // pestaña en la esquina de abajo, lejos de los slots del mezclador
         let xa = lado == .derecha ? v.maxX - 5 : v.minX
-        return (a, NSRect(x: xa, y: v.midY - hAsa / 2, width: 5, height: hAsa))
+        return (a, NSRect(x: xa, y: v.minY + 4, width: 5, height: hAsa))
     }
 
     func colocar(animado: Bool) {

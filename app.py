@@ -299,6 +299,7 @@ MOBILE_APPS = {
     "actividad": ("Actividad", "/actividad"),
     "optimizador": ("Optimizador", "/app/optimizador"),
     "demos": ("Demos", "/demos"),
+    "chat": ("Chat", "/app/chat"),
 }
 
 
@@ -938,6 +939,8 @@ import apis_gratis  # noqa: E402  APIs públicas gratuitas sin clave (tiempo, m�
 apis_gratis.register(app)
 import captacion  # noqa: E402  Captación: negocios sin web (OpenStreetMap) → Caja, con mensaje listo
 captacion.register(app)
+import horde  # noqa: E402  Chat sin censura con modelos de AI Horde (gemma-4-31B heretic)
+horde.register(app)
 import instalador  # noqa: E402  Mac › Instalador: dmg/pkg/zip/rar → apps y plugins en el EXT, sin preguntas
 instalador.register(app)
 

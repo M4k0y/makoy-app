@@ -47,25 +47,31 @@ final class Puente: ObservableObject {
     }
 
     // MARK: recibir
+    /// Recorre los paquetes sobre la memoria real de CoreMIDI (nunca sobre copias: un paquete puede medir más
+    /// de los 256 bytes de MIDIPacket.data). Todo en una cola propia para no tocar el buffer desde dos hilos.
+    private let cola = DispatchQueue(label: "cajon.midi")
     private func leer(_ lista: UnsafePointer<MIDIPacketList>) {
-        var p = lista.pointee.packet
-        for _ in 0..<lista.pointee.numPackets {
-            let n = Int(p.length)
-            withUnsafeBytes(of: p.data) { raw in
-                for b in raw.prefix(n) {
-                    if b == 0xF0 { buffer = [b] }
-                    else if !buffer.isEmpty {
-                        buffer.append(b)
-                        if b == 0xF7 { procesar(buffer); buffer = [] }
-                        if buffer.count > 8192 { buffer = [] }
-                    }
+        var bytes: [UInt8] = []
+        for paquete in lista.unsafeSequence() {
+            let n = Int(paquete.pointee.length)
+            let datos = UnsafeRawPointer(paquete).advanced(by: MemoryLayout<MIDIPacket>.offset(of: \MIDIPacket.data)!)
+            bytes.append(contentsOf: UnsafeBufferPointer(start: datos.assumingMemoryBound(to: UInt8.self), count: n))
+        }
+        cola.async { [weak self] in
+            guard let s = self else { return }
+            for b in bytes {
+                if b == 0xF0 { s.buffer = [b] }
+                else if !s.buffer.isEmpty {
+                    s.buffer.append(b)
+                    if b == 0xF7 { s.procesar(s.buffer); s.buffer = [] }
+                    else if s.buffer.count > 8192 { s.buffer = [] }
                 }
             }
-            p = MIDIPacketNext(&p).pointee
         }
     }
 
     private func procesar(_ sx: [UInt8]) {
+        if ProcessInfo.processInfo.environment["CAJON_DEBUG"] != nil { NSLog("sysex %d: %@", sx.count, String(decoding: sx.dropFirst(4), as: UTF8.self)) }
         guard sx.count > 5, Array(sx.prefix(4)) == Puente.cabecera else { return }
         let json = Data(sx[4..<(sx.count - 1)])
         guard let e = try? JSONDecoder().decode(EstadoFL.self, from: json) else { return }
