@@ -34,6 +34,7 @@ async function palette() {
   const items = [];
   SECTIONS.forEach(s => s.tabs.forEach(([k, l]) => items.push({t: l, sub: s.label, ic: ICONS[s.k] || "", run: () => go(k)})));
   if (window.ME?.role !== "friend") {
+    (window.MakoyEco?.apps || []).filter(a => a.href !== "/").forEach(a => items.push({t: a.t, sub: `App · ${a.d}`, ic: ICONS.enlace, run: () => { location.href = a.href; }}));
     QUICK.forEach(([ic, l, fn]) => items.push({t: l, sub: "Acción rápida", ic: ICONS[ic], run: fn}));
     TOOLS_INDEX.forEach(([k, l]) => items.push({t: l, sub: "Herramienta", ic: ICONS.musica, run: () => { go("herr"); setTimeout(() => document.getElementById("tl-" + k)?.scrollIntoView({behavior: "smooth", block: "center"}), 400); }}));
     RECIPES.forEach(r => items.push({t: r.n, sub: `Receta · ${r.t} min`, ic: ICONS.casa, run: () => { go("cocina"); setTimeout(() => showRecipe(r.id), 300); }}));

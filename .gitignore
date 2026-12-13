@@ -8,3 +8,4 @@ __pycache__/
 *.tmp
 .claude/settings.local.json
 dist/
+.venv

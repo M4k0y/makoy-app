@@ -164,7 +164,7 @@ async def _friend_pass(request, call_next, fr):
             or owner_of(parts[0]) == fr["id"]
         if not ok:
             return HTMLResponse("No disponible", 403)
-    if path == "/" or (path.endswith(".js") and path.count("/") == 1) or path.startswith(allowed):
+    if path in ("/", "/makoy.css") or (path.endswith(".js") and path.count("/") == 1) or path.startswith(allowed):
         return await call_next(request)
     return HTMLResponse("No disponible", 403)
 
@@ -299,6 +299,7 @@ MOBILE_APPS = {
     "actividad": ("Actividad", "/actividad"),
     "optimizador": ("Optimizador", "/app/optimizador"),
     "demos": ("Demos", "/demos"),
+    "clientes": ("Clientes", "/app/clientes"),
     "chat": ("Chat", "/app/chat"),
 }
 
@@ -1121,11 +1122,17 @@ def to_midi(body: ToMidiIn):
     return new_job("tomidi", run=tomidi_job, path=body.path, bpm=body.bpm, name=p.stem)
 
 
+@app.get("/makoy.css", include_in_schema=False)
+def makoy_css(request: Request):
+    cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"
+    return FileResponse(ROOT / "makoy.css", media_type="text/css", headers={"Cache-Control": cc})
+
+
 @app.get("/{name}.js")
 def static_js(name: str, request: Request):
     if name == "biz" and request.state.user["role"] != "admin":
         raise HTTPException(403)
-    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links", "enlaces"):
+    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links", "enlaces", "eco"):
         raise HTTPException(404)
     # con ?v=<versión> el móvil lo guarda un año (la versión cambia sola cuando cambia el archivo)
     cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"
@@ -1169,7 +1176,7 @@ def index():
     from fastapi.responses import HTMLResponse
     html = (ROOT / "index.html").read_text()
     html = re.sub(r'src="/(\w+)\.js\?v=[^"]*"', lambda m: f'src="/{m.group(1)}.js?v={int((ROOT / (m.group(1) + ".js")).stat().st_mtime)}"', html)
-    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+    return HTMLResponse(re.sub(r'href="/makoy\.css\?v=[^"]*"', f'href="/makoy.css?v={int((ROOT / "makoy.css").stat().st_mtime)}"', html), headers={"Cache-Control": "no-cache"})
 
 
 # compresión gzip solo para la app y las respuestas JSON (nunca para audio, que va por rangos)

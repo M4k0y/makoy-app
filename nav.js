@@ -18,7 +18,8 @@ function go(tab) {
   const pick = e => { const b = e.target.closest("[data-s]"); const s = b && SECTIONS.find(x => x.k === b.dataset.s);
     if (!s) return; if (s === sec && s.tabs.length > 1) return go(s.tabs[0][0]); const last = localStorage.getItem("last-" + s.k); go(s.tabs.some(t => t[0] === last) ? last : s.tabs[0][0]); };  // la pestaña recordada puede ya no existir
   $("#secnav").onclick = pick; $("#tabbar").onclick = pick;
-  $("#ptitle").textContent = sec.k === "inicio" ? "Makoy" : sec.label;
+  const eb = $("#peyebrow"); if (eb) eb.textContent = sec.k === "inicio" && tab === "inicio" ? "" : sec.label;
+  $("#ptitle").textContent = sec.k === "inicio" && tab === "inicio" ? "Inicio" : (sec.tabs.find(t => t[0] === tab)?.[1] || sec.label);
   document.title = sec.k === "inicio" ? "Makoy" : `${sec.tabs.find(t => t[0] === tab)[1]} · Makoy`;
   $("#subnav").innerHTML = sec.tabs.length > 1 ? sec.tabs.map(([k, l]) => `<button data-tab="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("") : "";
   $("#subnav").onclick = e => e.target.dataset.tab && go(e.target.dataset.tab);
@@ -55,13 +56,21 @@ MODULES.inicio = async el => {
   const me = people[0];
   const lastW = peso.sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1);
   const h = new Date().getHours();
-  el.innerHTML = `
-  <div class="home-top"><p class="sub" style="margin:0">${h >= 6 && h < 13 ? "Buenos días" : h >= 13 && h < 21 ? "Buenas tardes" : "Buenas noches"} · ${(d => d[0].toUpperCase() + d.slice(1))(new Date().toLocaleDateString("es-ES", {weekday: "long", day: "numeric", month: "long"}))}</p>
-    <span class="home-links"><button class="ghost" id="setBtn">Ajustes</button><button class="ghost" id="lanBtn">En el iPhone</button></span></div>
-  <div class="card home-quick" style="margin-bottom:16px"><h2 style="margin:0 0 6px">¿Qué quieres hacer hoy?</h2>
-    <p class="meta" style="margin:0 0 12px">Tu música, tus proyectos y tus herramientas, a un toque.</p>
-    <div class="hq-grid">${quick.map(([tab, label]) => `<button class="ghost hq" data-go="${tab}">${HQ_IC[tab] || ""}<span>${label}</span></button>`).join("")}</div></div>
+  const fecha = (d => d[0].toUpperCase() + d.slice(1))(new Date().toLocaleDateString("es-ES", {weekday: "long", day: "numeric", month: "long"}));
+  const saludo = h >= 6 && h < 13 ? "Buenos días" : h >= 13 && h < 21 ? "Buenas tardes" : "Buenas noches";
+  const kpis = [["clientes", "Clientes activos", cli.filter(c => !["Descartado"].includes(c.estado)).length, "Negocio"],
+    ["empleo", "Candidaturas abiertas", cand.filter(c => ["Enviada", "Entrevista"].includes(c.estado)).length, "Empleo"],
+    ["dl", "Temas en la biblioteca", lib.items.length, "Música"],
+    ["rel", "Lanzamientos en marcha", rel.filter(r => daysTo(r.fecha) >= -7).length, "Música"],
+    ["progreso", "Último peso", lastW ? `${lastW.kg} kg` : "—", lastW ? fmtDate(lastW.fecha) : "Apúntalo"]];
+  el.innerHTML = `<div class="hv2">
+  <div class="hv2-hero"><div><h2>${saludo}${window.ME?.name ? ", " + esc(ME.name.split(" ")[0]) : ""}</h2><p>${fecha} · ${allSoon.length ? `${allSoon.length} cosas en tu agenda esta semana` : "Agenda despejada"}</p></div>
+    <span class="acc home-links"><button class="ghost" id="setBtn">Ajustes</button><button class="ghost" id="lanBtn">Abrir en el iPhone</button></span></div>
+  <div class="hv2-kpis">${kpis.map(([go, l, n, e]) => `<button class="ghost hv2-k" data-go="${go}"><span>${l}</span><b>${n}</b><em>${e}</em></button>`).join("")}</div>
+  <div class="hv2-sec"><h2>Accesos</h2><small>Lo que más usas, a un toque</small></div>
+  <div class="hv2-quick home-quick">${quick.map(([tab, label]) => `<button class="ghost hq" data-go="${tab}">${HQ_IC[tab] || ""}<span>${label}</span></button>`).join("")}</div>
   <div id="homeRec"></div><div id="homeProj"></div>
+  <div class="hv2-sec"><h2>Tu día</h2><small>Agenda, casa, música y negocio</small></div>
   <div class="grid2">
     <div class="card" id="homeHoy" hidden></div>
     <div class="card" id="homeInst"></div>
@@ -92,7 +101,7 @@ MODULES.inicio = async el => {
       <div class="actions"><a class="ghost" href="/app/caja#clientes">Clientes</a><a class="ghost" href="/sede#empleo/candidaturas">Candidaturas</a><a class="ghost" href="/app/caja#presu">Presupuesto</a></div>
     </div>
     <div class="card"><h3 style="margin:0 0 8px">iCloud de Makoy</h3><div id="nubeBox" class="meta">Calculando…</div></div>
-  </div>`;
+  </div></div>`;
   homeMusica(el);
   const openTab = tab => {
     if (tab === "clientes") location.href = "/app/caja#clientes";
@@ -154,7 +163,7 @@ async function homeCaptacion(el) {
     <p class="meta" style="margin:0 0 10px">Negocios de Vigo y Cangas sin web en OpenStreetMap. Mira primero si tienen web; el mensaje lo envías tú.</p>
     ${d.hoy.length ? `<div class="list" style="grid-template-columns:minmax(0,1fr)">${d.hoy.map(fila).join("")}</div>` : '<p class="meta">Nada para hoy. Cada día laborable a las 9:30 entran nuevos.</p>'}
     <div class="kpi" style="margin-top:10px"><div><small>Contactados</small><strong>${n.Contactado || 0}</strong></div><div><small>Interesados</small><strong>${n.Interesado || 0}</strong></div></div>
-    <div class="actions"><button class="ghost" id="captMas">Traer 3 más ahora</button><a class="ghost" href="/app/caja#clientes">Ver en Caja</a></div>`;
+    <div class="actions"><button class="ghost" id="captMas">Traer 3 más ahora</button><a class="ghost" href="/app/clientes">Abrir Clientes</a></div>`;
   box.hidden = false;
   box.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     await navigator.clipboard.writeText(d.hoy.find(c => c.id === b.dataset.copy).mensaje); toast("Mensaje copiado");
@@ -167,7 +176,7 @@ async function homeCaptacion(el) {
   });
   box.querySelector("#captMas").onclick = async e => {
     e.target.disabled = true; e.target.textContent = "Buscando en OpenStreetMap…";
-    const zona = ["vigo", "cangas"][Math.floor(Math.random() * 2)], tipo = ["hosteleria", "belleza"][Math.floor(Math.random() * 2)];
+    const zona = ["vigo", "cangas"][Math.floor(Math.random() * 2)], tipo = ["barberia", "hosteleria", "belleza"][Math.floor(Math.random() * 3)];
     const r = await fetch("/api/captacion/importar", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({zona, tipo, auto: 3})});
     const j = await r.json().catch(() => ({}));
     toast(r.ok ? `${j.nuevos.length} negocios nuevos añadidos` : (j.detail || "OpenStreetMap no responde; prueba en un rato"));

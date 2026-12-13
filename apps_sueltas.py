@@ -18,6 +18,7 @@ ASSETS = {
     "sede_empleo.js": "text/javascript",
     "apps_sueltas.css": "text/css",
     "apps_sueltas.js": "text/javascript",
+    "marca.css": "text/css",
     "juegos_app.js": "text/javascript",
     "boveda_sistema.js": "text/javascript",
     "archivos_app.js": "text/javascript",

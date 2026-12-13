@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="CAJA">
@@ -13,45 +13,51 @@
   <link rel="apple-touch-icon" href="/static/iconos/caja-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <link rel="stylesheet" href="/app/assets/biz.css">
-  <link rel="stylesheet" href="/app/assets/caja.css">
+  <link rel="stylesheet" href="/app/assets/caja.css?v=4">
+  <link rel="stylesheet" href="/app/assets/marca.css?v=2">
+  <script defer src="/eco.js"></script>
   <script defer src="/ui_comun.js"></script>
   <script defer src="/biz.js"></script>
   <script defer src="/app/assets/caja_negocio.js"></script>
   <script defer src="/app/assets/caja_app.js"></script>
   <script defer src="/enlaces.js"></script>
 </head>
-<body class="caja">
-  <main>
-    <header class="masthead">
-      <img class="brand-icon" src="/static/iconos/caja-180.png" width="72" height="72" alt="">
-      <div><p class="brand">Makoy Corp</p><h1>Caja</h1></div>
-      <button id="refresh" type="button">Actualizar</button>
-    </header>
-    <nav id="caja-nav" class="bar" aria-label="Secciones de Caja">
-      <a class="button" href="#hoy" aria-keyshortcuts="Alt+1">Hoy</a>
-      <a class="button" href="#ideas" aria-keyshortcuts="Alt+2">Ideas</a>
-      <a class="button" href="#clientes" aria-keyshortcuts="Alt+3">Clientes</a>
-      <a class="button" href="#mensajes" aria-keyshortcuts="Alt+4">Mensajes</a>
-      <a class="button" href="#estadisticas" aria-keyshortcuts="Alt+5">Estadísticas</a>
-      <a class="button" href="#presu">Presupuestos</a>
-      <a class="button" href="#qr">QR y NFC</a>
-    </nav>
-    <p id="notice" role="status"></p>
-    <section id="caja-view" class="biz-panel" aria-label="Caja"><p role="status">Cargando…</p></section>
-    <footer class="caja-footer">
-      <nav class="bar" aria-label="Makoy Corp">
-        <a href="/">Makoy</a>
-        <a href="/sede">Sede</a>
-        <a href="/app/juegos">Arena</a>
-        <a href="/app/archivos">Bóveda</a>
-        <a href="/actividad">Actividad</a>
-        <a href="/sede#grafo">Cerebro</a>
+<body class="caja cj">
+  <div class="cj-app">
+    <aside class="cj-side" aria-label="Caja">
+      <div class="cj-logo"><img src="/static/iconos/caja-180.png" width="34" height="34" alt=""><span><b>Caja</b><small>Makoy Corp · Negocio</small></span></div>
+      <p class="eyebrow">Secciones</p>
+      <nav id="caja-nav" aria-label="Secciones de Caja">
+        <a href="#hoy" aria-keyshortcuts="Alt+1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8"/></svg><span>Hoy</span></a>
+        <a href="#ideas" aria-keyshortcuts="Alt+2"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3"/></svg><span>Ideas</span></a>
+        <a href="#clientes" aria-keyshortcuts="Alt+3"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span>Clientes</span></a>
+        <a href="#mensajes" aria-keyshortcuts="Alt+4"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Mensajes</span></a>
+        <a href="#estadisticas" aria-keyshortcuts="Alt+5"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg><span>Estadísticas</span></a>
+        <a href="#presu"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg><span>Presupuestos</span></a>
+        <a href="#qr"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z"/></svg><span>QR y NFC</span></a>
       </nav>
-      <div data-enlace-movil="caja"></div>
-      <details class="shortcuts"><summary>Atajos de teclado</summary>
-        <p><kbd>Alt</kbd> + <kbd>1</kbd> a <kbd>5</kbd> abre las cinco primeras secciones. <kbd>/</kbd> enfoca la búsqueda de Ideas o Clientes.</p>
-      </details>
-    </footer>
-  </main>
+      <p class="eyebrow">Negocio</p>
+      <nav class="cj-rel" aria-label="Apps de negocio">
+        <a href="/app/clientes"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9"/></svg><span>App Clientes</span></a>
+        <a href="/demos"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v12H3zM8 20h8M12 16v4"/></svg><span>Demos</span></a>
+        <a href="/sede"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></svg><span>Sede</span></a>
+      </nav>
+      <div class="cj-pie">
+        <details class="shortcuts"><summary>Atajos de teclado</summary>
+          <p><kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>5</kbd> abre las cinco primeras secciones. <kbd>/</kbd> enfoca la búsqueda. <kbd>⌘K</kbd> salta a otra app.</p>
+        </details>
+        <div data-enlace-movil="caja"></div>
+      </div>
+    </aside>
+    <main class="cj-main">
+      <nav id="app-links" aria-label="Aplicaciones de Makoy"></nav>
+      <header class="cj-head">
+        <div><p class="eyebrow">Caja · Makoy Corp</p><h1 id="cj-title">Hoy</h1></div>
+        <button id="refresh" type="button" class="ghost">Actualizar</button>
+      </header>
+      <p id="notice" role="status"></p>
+      <section id="caja-view" class="biz-panel" aria-label="Caja"><div class="mk-skel" style="height:140px"></div></section>
+    </main>
+  </div>
 </body>
 </html>

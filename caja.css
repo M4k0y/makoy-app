@@ -1,10 +1,8 @@
 .caja {
-  --ink: #f5f5f5;
-  --mute: #aaa;
-  --card: #111;
-  --card2: #191919;
-  --bad: #ffabae;
-  --warn: #f6d894;
+  --ink: var(--text);
+  --mute: var(--muted);
+  --card: var(--surface);
+  --card2: var(--surface-2);
 }
 .caja main { max-width: 1240px }
 .caja #notice { min-height: 1.45em }
@@ -36,11 +34,9 @@
 .caja [data-reaction][aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
 
 .caja {
-  --bg: #000;
-  --surface: #121212;
-  --line: #303030;
-  --accent: #fff;
-  --err: #ffabae;
+  --bg: #0b0b0c;
+  --accent: #ff7a45;
+  --err: var(--bad);
   font-variant-numeric: tabular-nums;
 }
 .caja .masthead { padding-block: 12px 24px; }
@@ -49,7 +45,7 @@
 .caja #caja-nav { padding-block: 12px; border-bottom: 1px solid var(--line); }
 .caja #caja-nav .button { background: transparent; border-color: transparent; color: var(--muted); }
 .caja #caja-nav .button:hover { border-color: var(--line); color: var(--text); }
-.caja #caja-nav .button[aria-current] { background: #202020; border-color: #505050; color: #fff; font-weight: 650; }
+.caja #caja-nav .button[aria-current] { background: var(--surface-3); border-color: var(--line-strong); color: var(--text); font-weight: 650; }
 .caja #notice { margin-block: 4px 10px; }
 .caja #notice:empty { min-height: 0; margin-block: 0 16px; }
 .caja .today-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px; }
@@ -57,9 +53,9 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  background: #141414;
+  background: var(--surface);
   color: var(--text);
-  border: 1px solid #3c3c3c;
+  border: 1px solid var(--line);
   padding: clamp(20px, 4vw, 38px);
   border-radius: 22px;
   min-width: 0;
@@ -73,25 +69,25 @@
 .caja .goal-context { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; }
 .caja .goal-context span { color: var(--muted); }
 .caja progress { accent-color: var(--accent); }
-.caja .caja-emergency progress { height: 7px; border-radius: 20px; overflow: hidden; appearance: none; background: #353535; border: 0; }
-.caja .caja-emergency progress::-webkit-progress-bar { background: #353535; }
-.caja .caja-emergency progress::-webkit-progress-value { background: #e8e8e8; transition: width 180ms ease-out; }
+.caja .caja-emergency progress { height: 7px; border-radius: 20px; overflow: hidden; appearance: none; background: var(--surface-3); border: 0; }
+.caja .caja-emergency progress::-webkit-progress-bar { background: var(--surface-3); }
+.caja .caja-emergency progress::-webkit-progress-value { background: var(--accent); transition: width 180ms ease-out; }
 .caja .quick-payment .form { margin-top: 12px; }
-.caja .quick-payment .primary, .caja .sales-workbench .primary { margin-top: 4px; background: #fff; color: #000; }
+.caja .quick-payment .primary, .caja .sales-workbench .primary { margin-top: 4px; background: var(--accent); color: var(--accent-ink); }
 .caja .quick-payment .primary { grid-column: 1 / -1; }
 .caja .source-stats { border-block: 1px solid var(--line); margin-block: 20px; padding-block: 14px; }
 .caja .source-stats ul, .caja-reminders { list-style: none; padding: 0; }
 .caja .source-stats li { margin-top: 10px; }
 .caja .source-stats meter { width: 100%; height: 10px; display: block; }
-.caja .source-stats meter::-webkit-meter-optimum-value { background: #ddd; }
+.caja .source-stats meter::-webkit-meter-optimum-value { background: var(--accent); }
 .caja .caja-search { display: grid; gap: 6px; margin-block: 12px; max-width: 36rem; }
-.caja .idea-filters button[aria-pressed=true] { background: #fff; color: #000; }
+.caja .idea-filters button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 .caja .caja-pipeline { margin-top: 24px; }
 .caja .caja-pipeline .cols { grid-auto-columns: minmax(222px, 1fr); scroll-snap-type: x proximity; }
 .caja .caja-pipeline .col { scroll-snap-align: start; border: 1px solid var(--line); min-width: 0; }
 .caja .caja-pipeline .col h3 { margin-bottom: 12px; }
 .caja .caja-pipeline .col h3 small { margin-inline-start: 4px; }
-.caja .caja-pipeline .drop-target { outline: 2px solid #fff; outline-offset: -2px; }
+.caja .caja-pipeline .drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
 .caja .client-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 9px; }
 .caja .client-card .it { width: 100%; text-align: left; border: 0; padding: 4px; background: transparent; }
 .caja .client-card label { display: grid; gap: 3px; padding: 4px; font-size: .85rem; }
@@ -126,3 +122,51 @@
   .caja *, .caja .caja-emergency progress::-webkit-progress-value { transition: none; animation: none; }
   .caja button:active:not(:disabled) { transform: none; }
 }
+
+/* ===== Caja v2 (REDISENO.md): armazón con barra lateral, igual que Clientes ===== */
+.cj main.cj-main { max-width: 1180px; margin: 0; width: 100%; padding: calc(24px + env(safe-area-inset-top)) clamp(16px, 4vw, 44px) calc(90px + env(safe-area-inset-bottom)) }
+.cj-app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh }
+.cj-side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 2px; overflow-y: auto;
+  padding: calc(20px + env(safe-area-inset-top)) 12px 16px; border-right: 1px solid var(--line); background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%) }
+.cj-logo { display: flex; align-items: center; gap: 11px; padding: 0 8px 16px }
+.cj-logo img { border-radius: 9px; box-shadow: 0 8px 20px -10px #000 }
+.cj-logo b { display: block; font: 650 15px/1.2 var(--font-display) } .cj-logo small { color: var(--muted); font-size: 12px }
+.cj-side .eyebrow { margin: 14px 10px 6px }
+#caja-nav, .cj-rel { display: grid; gap: 1px }
+.cj #caja-nav a, .cj .cj-rel a { display: flex; align-items: center; gap: 11px; min-height: 38px; padding: 0 10px; border-radius: 10px; border: 0;
+  color: var(--muted); text-decoration: none; font-weight: 550; font-size: 14px; background: none; transition: background var(--dur), color var(--dur) }
+.cj #caja-nav a:hover, .cj .cj-rel a:hover { background: var(--surface-2); color: var(--text) }
+.cj #caja-nav a[aria-current] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line) }
+.cj #caja-nav a[aria-current] svg { color: var(--accent) }
+.cj .cj-rel a { font-size: 13.5px; min-height: 34px }
+.cj-pie { margin-top: auto; padding: 14px 8px 0; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted) }
+.cj-pie .shortcuts { border: 0; padding: 0 }
+.cj-head { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 4px 0 20px }
+.cj-head h1 { margin: 2px 0 0 }
+.cj-head #refresh { margin-left: auto }
+.cj #notice:empty { display: none }
+.cj .caja .card, .cj .card { border-radius: var(--radius-lg) }
+@media (max-width: 860px) {
+  .cj-app { grid-template-columns: 1fr }
+  .cj-side { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; align-items: center; overflow-x: auto; padding: calc(10px + env(safe-area-inset-top)) 10px 10px;
+    border-right: 0; border-bottom: 1px solid var(--line); scrollbar-width: none }
+  .cj-side .eyebrow, .cj-rel, .cj-pie, .cj-logo span { display: none }
+  .cj-logo { padding: 0 6px 0 2px }
+  #caja-nav { display: flex; gap: 2px }
+  .cj #caja-nav a { white-space: nowrap; min-height: 36px; padding: 0 12px }
+  .cj #caja-nav a svg { display: none }
+  .cj #app-links { display: none }
+}
+.cj #caja-view .card, .cj #caja-view > div > section, .cj #caja-view > section {
+  background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow) !important; padding: clamp(16px, 2.2vw, 22px) !important; margin-bottom: 16px }
+.cj #caja-view .card .card { background: var(--surface-2) !important; box-shadow: none !important }
+.cj #caja-view h2 { font-size: 1.1rem; margin: 0 0 12px }
+.cj #caja-view button:not(.primary):not([aria-pressed=true]) { border-radius: 10px }
+.cj #caja-view section:not(#caja-view section section) {
+  background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow) !important; padding: clamp(16px, 2.2vw, 22px) !important; margin-bottom: 16px }
+.cj #caja-view section section { background: var(--surface-2) !important; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px }
+.cj input:not([type=checkbox]):not([type=radio]), .cj select, .cj textarea { background: var(--bg-2) !important; border: 1px solid var(--line-strong) !important; color: var(--text) !important; border-radius: 10px }
+.cj .today-grid { gap: 16px }

@@ -9,6 +9,7 @@ const modePath = mac + "/modo-juego";
 const storageKey = "makoy.arena.favorites";
 const gameKey = game => game.id || game.ruta;
 const fallbackCover = "/static/iconos/arena-512.png";
+const starIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></svg>';
 const favorites = new Set();
 try {
   for (const key of JSON.parse(localStorage.getItem(storageKey) || "[]")) favorites.add(key);
@@ -78,25 +79,25 @@ function renderGames() {
   matches.sort((a, b) => (order === "recent" ? b.ultima_partida - a.ultima_partida
     : order === "hours" ? b.segundos_jugados - a.segundos_jugados : 0) || a.nombre.localeCompare(b.nombre, "es"));
   const empty = !games.length ? "No se encontraron juegos. Comprueba que EXT esté conectado."
-    : favoritesOnly && !filter ? "Marca un juego con la estrella para guardarlo aquí." : "No hay coincidencias.";
+    : favoritesOnly && !filter ? "Marca un juego con la estrella para guardarlo aquí." : "Cambia la búsqueda o desactiva el filtro de favoritos.";
   $("#overview").textContent = `${games.length} en la biblioteca · ${games.filter(j => j.abierto).length} abiertos`;
   const open = new Set([...library.querySelectorAll("details[open]")].map(d => d.dataset.settings));
   library.innerHTML = matches.length ? matches.map((j, i) => {
     const state = j.abierto ? (j.tapada ? "Abierto · ventana tapada" : j.fps == null ? "Abierto" : `Abierto · ${j.fps} FPS`)
       : j.compilando ? "Compilando…" : j.error || (j.log_at ? `Última sesión: ${new Date(j.log_at * 1000).toLocaleDateString("es-ES")}` : "");
-    return `<article class="game${j.abierto ? " active" : ""}" data-index="${i}">
+    return `<article class="mk-card game${j.abierto ? " active" : ""}" data-index="${i}">
       <img class="game-cover" loading="lazy" decoding="async" src="${esc(j.portada || fallbackCover)}" alt="">
       <div class="game-content">
       <div class="bar"><h3 class="grow">${esc(j.nombre)}</h3>
-        <button type="button" class="star" data-favorite aria-label="Favorito: ${esc(j.nombre)}" aria-pressed="${favorites.has(gameKey(j))}">${favorites.has(gameKey(j)) ? "★" : "☆"}</button>
+        <button type="button" class="star" data-favorite aria-label="Favorito: ${esc(j.nombre)}" aria-pressed="${favorites.has(gameKey(j))}">${starIcon}</button>
       </div>
       <p class="muted">${esc(played(j.segundos_jugados))}</p>
       ${state ? `<p class="${j.error && !j.abierto ? "error" : "muted"}">${esc(state)}</p>` : ""}
-      <div class="bar">${j.abierto ? '<button data-action="cerrar">Cerrar</button>' : j.compilando ? "" :
-        '<button class="primary" data-action="modo">Jugar</button><button data-action="abrir">Abrir</button><button data-action="lanzador">Abrir lanzador</button>'}</div>
+      <div class="bar">${j.abierto ? '<button class="danger" data-action="cerrar">Cerrar</button>' : j.compilando ? "" :
+        '<button class="primary" data-action="modo">Jugar</button><button class="ghost" data-action="abrir">Abrir</button><button class="ghost" data-action="lanzador">Abrir lanzador</button>'}</div>
       ${settings(j)}
     </div></article>`;
-  }).join("") : `<p class="muted">${empty}</p>`;
+  }).join("") : `<p class="mk-empty">${empty}</p>`;
 
   for (const card of library.querySelectorAll("article")) {
     const j = matches[Number(card.dataset.index)];
@@ -120,7 +121,6 @@ function renderGames() {
         $("#favorites").focus();
       } else {
         star.setAttribute("aria-pressed", String(favorites.has(key)));
-        star.textContent = favorites.has(key) ? "★" : "☆";
       }
     };
     for (const button of card.querySelectorAll("[data-action]")) {
@@ -173,10 +173,10 @@ function renderActivity() {
   }
   const week = games.filter(j => j.segundos_semana > 0).sort((a, b) => b.segundos_semana - a.segundos_semana);
   const total = week.reduce((sum, j) => sum + j.segundos_semana, 0);
-  $("#week").innerHTML = total ? `<p><strong>${esc(played(total))}</strong><br><span class="muted">Tiempo desde el lunes</span></p>
-    <p><strong>${week.length}</strong><br><span class="muted">Juegos jugados</span></p>
-    <p><strong>${esc(week[0].nombre)}</strong><br><span class="muted">Más jugado</span></p>`
-    : '<p class="muted">Aún no hay tiempo registrado desde el lunes.</p>';
+  $("#week").innerHTML = total ? `<div class="mk-stat"><b>${esc(played(total))}</b><span>Tiempo desde el lunes</span></div>
+    <div class="mk-stat"><b>${week.length}</b><span>Juegos jugados</span></div>
+    <div class="mk-stat"><b>${esc(week[0].nombre)}</b><span>Más jugado</span></div>`
+    : '<p class="mk-empty">Juega una partida para registrar tiempo esta semana.</p>';
 }
 
 function renderMode(mode) {
@@ -185,13 +185,13 @@ function renderMode(mode) {
   modeButton.setAttribute("aria-pressed", String(!!mode.activo));
   modeButton.textContent = mode.activo ? "Salir del modo juego" : "Modo juego";
   const details = $("#mode-details");
-  details.hidden = !mode.activo;
-  details.textContent = [
+  details.className = "mk-chip" + (mode.activo ? " accent" : "");
+  details.textContent = mode.activo ? [
     mode.cerradas?.length ? `Apps cerradas: ${mode.cerradas.join(", ")}` : "",
     mode.pausados?.length ? "Compilaciones en pausa" : "",
     mode.descargas_pausadas ? "Descargas en pausa" : "",
     "Al salir se reanuda la actividad pausada.",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(" · ") : "Modo juego desactivado";
   modeButton.onclick = () => {
     if (!mode.activo && !confirm("¿Activar Modo juego? Makoy puede cerrar apps de fondo y pausará las compilaciones y descargas activas.")) return;
     action(modeButton, async () => {
@@ -251,7 +251,8 @@ async function refresh(force = false) {
     if (!libraryError && (force || !recent.contains(document.activeElement))) renderActivity();
     if (mode.status === "fulfilled") renderMode(mode.value);
     else {
-      $("#mode-details").hidden = true;
+      $("#mode-details").className = "mk-chip bad";
+      $("#mode-details").textContent = "No se pudo consultar el modo juego.";
       modeButton.disabled = true;
       modeButton.title = mode.reason.message;
     }
@@ -281,3 +282,10 @@ function syncRefresh() {
 }
 document.addEventListener("visibilitychange", syncRefresh);
 syncRefresh();
+
+window.MakoyEco?.add([
+  {t: "Biblioteca de juegos", href: "/app/juegos#biblioteca"},
+  {t: "Compilaciones y gestor", href: "/app/juegos#compilaciones"},
+  {t: "Buscar juego", run() { $("#filter").focus(); }},
+  {t: "Preparar el Mac para jugar", href: "/app/optimizador"},
+]);

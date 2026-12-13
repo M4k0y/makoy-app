@@ -1,5 +1,5 @@
 /* apariencia: oscuro / claro / automático y color base, a gusto de cada uno (se guarda en su móvil) */
-const ACCENTS = ["#9fb3d9", "#0a84ff", "#bf5af2", "#ff375f", "#ff9f0a", "#30d158", "#64d2ff", "#f5f5f7"];
+const ACCENTS = ["#ff7a45", "#9fb3d9", "#0a84ff", "#bf5af2", "#ff375f", "#ff9f0a", "#30d158", "#64d2ff", "#f5f5f7"];
 const ACC_N = ["Niebla", "Azul", "Morado", "Rosa", "Naranja", "Verde", "Cielo", "Blanco"];
 /* ---- temas completos: una paleta = 6 colores; todo lo demás se calcula ---- */
 const PAL_KEYS = [["bg", "Fondo"], ["card", "Tarjetas"], ["soft", "Botones y campos"], ["ink", "Texto"], ["mute", "Texto secundario"], ["accent", "Acento"]];
@@ -46,7 +46,7 @@ const guardaTemas = l => { try { localStorage.setItem("temas", JSON.stringify(l.
 const palDe = t => t.modo === "custom" ? (t.paleta?.id && PALETAS[t.paleta.id] ? palValida(PALETAS[t.paleta.id]) : (t.paleta || PALETAS.aguacate)) : null;   // los temas de la biblioteca se actualizan solos
 
 const TEMA0 = {modo: "dark", color: ACCENTS[0], tam: "m", letra: "sistema", negrita: true, dens: "normal", radio: "normal", fondo: "malla", anim: true, inicio: "", barra: null, ocultas: []};
-const tema = () => { try { return {...TEMA0, ...JSON.parse(localStorage.getItem("tema") || "{}")}; } catch { return {...TEMA0}; } };
+const tema = () => { let t; try { t = {...TEMA0, ...JSON.parse(localStorage.getItem("tema") || "{}")}; } catch { t = {...TEMA0}; } if (!t.color || t.color === "#9fb3d9") t.color = ACCENTS[0]; return t; };  // el azul de antes pasa al naranja Makoy
 function aplicaTema() {
   const t = tema(), r = document.documentElement;
   const light = t.modo === "light" || (t.modo === "auto" && matchMedia("(prefers-color-scheme: light)").matches);
@@ -58,7 +58,8 @@ function aplicaTema() {
     r.style.setProperty("--on-accent", contraste("#ffffff", acc) >= contraste("#111114", acc) ? "#ffffff" : "#111114", "important"); }
   r.style.setProperty("--accent", acc, "important"); r.style.setProperty("--accent2", acc, "important");
   r.style.setProperty("--tint", acc + "22", "important"); r.style.setProperty("--grad", acc, "important");
-  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", pal ? pal.bg : light ? "#ffffff" : "#000000"));
+  r.classList.toggle("mk2", !pal && !light && acc === ACCENTS[0]);   // Makoy Corp v2 (makoy.css)
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", pal ? pal.bg : light ? "#ffffff" : "#0b0b0c"));
   Object.assign(r.dataset, {tam: t.tam, letra: t.letra, negrita: t.negrita ? "1" : "0", dens: t.dens, radio: t.radio, fondo: t.fondo, anim: t.anim ? "1" : "0"});
   if (typeof igBar === "function" && window.ME) { igBar(); sideNav?.(); }
 }
@@ -266,9 +267,11 @@ function sideNav() {
   if (!n) { n = document.createElement("aside"); n.className = "sidenav"; document.body.appendChild(n); }
   const tab = curTab(), sec = curSec(), me = (typeof SOC !== "undefined" && SOC.people?.[ME.id]) || {name: ME.name};
   n.innerHTML = `<div class="sn-logo"><img src="/apple-touch-icon.png?v=3" alt="">Makoy</div>
+    <button class="sn-search" type="button" onclick="palette()" style="background:var(--field,var(--soft))!important;color:var(--mute)!important;box-shadow:none!important"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Buscar</span><kbd>⌘K</kbd></button>
     <button class="dr-me" data-go="perfil">${typeof avatar === "function" ? avatar(me.name || "Tú", 38, ME.id) : ""}<span><b>${esc(me.artista || me.name || "Tú")}</b><small>Ver mi perfil</small></span></button>
     <nav class="dr-nav">${SECTIONS.filter(s => !tema().ocultas.includes(s.k) || s === sec).map(s => `<details ${s === sec ? "open" : ""}><summary class="${s === sec ? "on" : ""}">${mIc(s.k)}<span>${esc(s.label)}</span><i class="dr-chev"></i></summary>
       <div class="dr-tabs">${s.tabs.map(([k, l]) => `<button data-go="${k}" class="${k === tab ? "on" : ""}">${esc(l)}</button>`).join("")}</div></details>`).join("")}</nav>
+    ${ME.role === "friend" ? "" : `<div class="sn-apps"><p>Ecosistema</p>${(window.MakoyEco?.apps || []).filter(a => a.href !== "/" && !a.href.includes("://")).slice(0, 7).map(a => `<a href="${a.href}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${a.i}"/></svg><span>${esc(a.t)}</span></a>`).join("")}</div>`}
     <button class="dr-cfg" id="snCfg">${mIc("ajustes")}<span>Configuración</span></button>`;
   n.querySelectorAll("[data-go]").forEach(b => b.onclick = () => { const t = b.dataset.go; if (t === "perfil" && $("#tab-perfil")) delete $("#tab-perfil").dataset.edit; go(t); });
   n.querySelector("#snCfg").onclick = configOpen;

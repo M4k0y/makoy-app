@@ -21,7 +21,7 @@
 
   function renderGoal(section, {total, faltan: missing, ritmo: pace, meta: goalAmount, limite}) {
     emergencyDeadline = Date.parse(limite);
-    section.innerHTML = `<div class="bar goal-heading"><h2>250 € antes del 5 de diciembre</h2>
+    section.innerHTML = `<div class="bar goal-heading"><h2>${money(goalAmount)} antes del ${new Date(emergencyDeadline - 864e5).toLocaleDateString("es-ES", {day: "numeric", month: "long"})}</h2>
       <span id="caja-cuenta-atras"></span></div>
       <p class="goal-total"><strong>${money(total)}</strong><span> cobrados</span></p>
       <progress aria-label="Progreso del objetivo de 250 euros" max="${goalAmount}" value="${Math.min(total, goalAmount)}"></progress>
@@ -473,7 +473,7 @@
     const requested = location.hash.slice(1);
     const section = ["ideas", "clientes", "mensajes", "estadisticas", "presu", "qr"].includes(requested) ? requested : "hoy";
     for (const link of nav.querySelectorAll("a")) {
-      if (link.hash === "#" + section) link.setAttribute("aria-current", "page");
+      if (link.hash === "#" + section) { link.setAttribute("aria-current", "page"); const tt = document.querySelector("#cj-title"); if (tt) tt.textContent = link.textContent.trim(); }
       else link.removeAttribute("aria-current");
     }
     if (!sections.has(section)) sections.set(section, document.createElement("div"));

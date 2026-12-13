@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="ARENA">
@@ -13,24 +13,45 @@
   <link rel="apple-touch-icon" href="/static/iconos/arena-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <script type="module" src="/app/assets/juegos_app.js"></script>
-  <script defer src="/app_links.js"></script>
+  <style>
+    .arena main { max-width: 1440px; padding-bottom: calc(76px + env(safe-area-inset-bottom)) }
+    .arena #app-links a, .arena .eco-fab { min-height: 44px }
+    .arena .arena-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin: 32px 0 0 }
+    .arena-head h1, .arena-head .eyebrow { margin: 0 }
+    .arena-head p { color: var(--muted) }
+    .arena .arena-layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px) }
+    .arena .game-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)) }
+    .arena .game { padding: 0; overflow: hidden }
+    .arena .game.active { border-color: var(--accent) }
+    .arena .game-cover { aspect-ratio: 4 / 3; background: var(--surface-2); border-radius: 0 }
+    .arena .game-cover[src$="arena-512.png"] { object-fit: contain; padding: 24px }
+    .arena .game-content { padding: 16px }
+    .arena .star { display: grid; place-items: center }
+    .arena .star[aria-pressed="true"] { color: var(--accent) }
+    .arena .recent-grid { grid-template-columns: 1fr }
+    .arena .week-stats { display: grid; gap: 16px }
+    .arena .mk-skel { min-height: 110px; grid-column: 1 / -1 }
+    .arena #notice:empty { display: none }
+    .arena .mk-empty { grid-column: 1 / -1 }
+    @media (max-width: 860px) { .arena .arena-layout { grid-template-columns: 1fr } }
+  </style>
+  <link rel="stylesheet" href="/app/assets/marca.css">
+  <script defer src="/eco.js"></script>
 </head>
-<body>
+<body class="arena">
   <main>
-    <header class="masthead">
-      <img class="brand-icon" src="/static/iconos/arena-180.png" width="72" height="72" alt="">
-      <div><p class="brand">Makoy Corp</p><h1>ARENA</h1></div>
-      <button id="game-mode" type="button" aria-pressed="false" disabled>Modo juego</button>
+    <nav id="app-links" aria-label="Aplicaciones de Makoy"></nav>
+    <header class="arena-head">
+      <div><p class="eyebrow">Makoy Corp</p><h1>Arena</h1><p>Tu biblioteca de juegos en el Mac.</p></div>
+      <div class="bar">
+        <a class="button ghost" href="/app/optimizador">Ir al Optimizador</a>
+        <button id="game-mode" class="primary" type="button" aria-pressed="false" disabled>Modo juego</button>
+      </div>
     </header>
-    <nav id="app-links" data-enlace-movil="arena" class="app-links" aria-label="Aplicaciones de Makoy"></nav>
-    <p id="mode-details" class="muted" hidden></p>
+    <p id="mode-details" class="mk-chip" role="status">Consultando modo juego…</p>
     <p id="notice" role="status"></p>
-    <div class="stack">
-      <section id="continue" class="continue" aria-labelledby="continue-title" hidden>
-        <h2 id="continue-title">Continuar jugando</h2>
-        <div id="recent" class="recent-grid"></div>
-      </section>
-      <section aria-labelledby="library-title">
+    <div class="arena-layout">
+      <section id="biblioteca" aria-labelledby="library-title">
         <h2 id="library-title">Biblioteca</h2>
         <p class="muted" id="overview" role="status">Cargando biblioteca…</p>
         <div class="bar toolbar">
@@ -41,16 +62,22 @@
           <button id="favorites" type="button" aria-pressed="false">Favoritos</button>
           <button id="refresh" type="button">Actualizar</button>
         </div>
-        <div id="library" class="game-grid"><p class="muted">Cargando juegos…</p></div>
+        <div id="library" class="mk-grid game-grid"><div class="mk-skel" aria-hidden="true"></div></div>
       </section>
-      <section class="panel" aria-labelledby="week-title">
+      <aside class="stack" aria-label="Sesiones y compilaciones">
+        <section id="continue" class="mk-card continue" aria-labelledby="continue-title" hidden>
+          <h2 id="continue-title">Continuar jugando</h2>
+          <div id="recent" class="recent-grid"></div>
+        </section>
+      <section class="mk-card" aria-labelledby="week-title">
         <h2 id="week-title">Esta semana</h2>
         <div id="week" class="week-stats"><p class="muted">Cargando estadísticas…</p></div>
       </section>
-      <section class="panel" aria-labelledby="build-title">
+      <section id="compilaciones" class="mk-card" aria-labelledby="build-title">
         <h2 id="build-title">Compilaciones y gestor</h2>
         <div id="manager"><p class="muted">Consultando el gestor…</p></div>
       </section>
+      </aside>
     </div>
   </main>
 <script defer src="/enlaces.js"></script>

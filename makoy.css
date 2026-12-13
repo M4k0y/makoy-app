@@ -1,0 +1,173 @@
+/* Makoy principal · interfaz v2 (rehecha desde cero, 13-12-2026). Ver REDISENO.md.
+   Estructura (barra lateral, cabecera, rejillas, listas, modales) para todos los temas;
+   colores Makoy Corp solo con html.mk2 (tema oscuro por defecto). Los temas claro y paletas propias siguen funcionando. */
+
+/* ---------- colores v2 ---------- */
+html.mk2, html.mk2 [data-sec] { --btn: #f2f1ee; --btnink: #0b0b0c;
+  --bg: #0b0b0c; --card: #141416; --soft: #1b1b1e; --soft2: #242427; --field: #0f0f11;
+  --line: rgba(255, 255, 255, .07); --line2: rgba(255, 255, 255, .13);
+  --ink: #f2f1ee; --mute: #a3a2a0; --faint: #6f6e6c;
+  --accent: #ff7a45; --accent2: #ffb36b; --tint: rgba(255, 122, 69, .14); --onaccent: #1a0d06;
+  --grad: linear-gradient(135deg, #ff9a5a, #ff6a3d); --bar: rgba(11, 11, 12, .8);
+  --ok: #3ddc97; --err: #ff6b6b;
+}
+html.mk2 body { background: radial-gradient(1200px 420px at 60% -240px, rgba(255, 122, 69, .07), transparent 70%), #0b0b0c fixed !important }
+:root { --sbw: 264px; --r-lg: 20px; --r-md: 14px; --r-sm: 10px; --e: cubic-bezier(.2, .8, .2, 1);
+  --fd: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif }
+
+/* ---------- barra lateral (escritorio, la crea menu.js) ---------- */
+.sidenav { padding-inline: 12px !important; gap: 0; -webkit-backdrop-filter: saturate(170%) blur(24px); backdrop-filter: saturate(170%) blur(24px); border-right: 1px solid var(--line) !important }
+html.mk2 .sidenav { background: rgba(17, 17, 19, .82) !important }
+.sidenav .sn-logo { font: 700 18px var(--fd) !important; letter-spacing: -.02em !important; margin: 0 8px 16px !important }
+.sidenav .sn-logo img { border-radius: 9px !important; box-shadow: 0 8px 20px -10px #000 }
+.sn-search { display: flex !important; align-items: center; gap: 9px; width: 100%; min-height: 36px !important; padding: 0 10px !important; margin: 0 0 12px;
+  background: var(--field, var(--soft)) !important; background-image: none !important; color: var(--mute) !important; border: 1px solid var(--line) !important;
+  border-radius: var(--r-sm) !important; font-size: 13.5px !important; font-weight: 500 !important; box-shadow: none !important }
+.sn-search svg { width: 15px; height: 15px }
+.sn-search kbd { margin-left: auto; font: 600 11px ui-monospace, monospace; color: var(--faint, var(--mute)); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; background: none }
+.sidenav .dr-me { border-radius: var(--r-md) !important; margin-bottom: 10px }
+html.mk2 .sidenav .dr-me { background: var(--soft) !important; background-image: none !important; border: 1px solid var(--line) !important; box-shadow: none !important; color: var(--ink) !important }
+html.mk2 .sidenav summary { color: var(--mute) !important; border-radius: var(--r-sm) !important }
+html.mk2 .sidenav summary:hover { background: var(--soft) !important; color: var(--ink) !important }
+html.mk2 .sidenav summary.on { color: var(--ink) !important; background: var(--soft) !important }
+html.mk2 .sidenav summary.on svg { color: var(--accent) !important }
+.sidenav .dr-tabs { margin-left: 19px !important; padding-left: 10px !important; border-left: 1px solid var(--line) }
+html.mk2 .sidenav .dr-tabs button { background: transparent !important; background-image: none !important; color: var(--mute) !important; box-shadow: none !important; border-radius: 8px !important }
+html.mk2 .sidenav .dr-tabs button:hover { color: var(--ink) !important; background: var(--soft) !important }
+html.mk2 .sidenav .dr-tabs button.on { color: var(--ink) !important; background: var(--tint) !important; box-shadow: inset 2px 0 0 var(--accent) !important; font-weight: 600 }
+.sn-apps { margin-top: auto; padding: 14px 0 8px; border-top: 1px solid var(--line); display: grid; gap: 1px }
+.sn-apps p { margin: 0 10px 6px; font: 650 10.5px var(--fd); letter-spacing: .14em; text-transform: uppercase; color: var(--faint, var(--mute)) }
+.sn-apps a { display: flex; align-items: center; gap: 10px; min-height: 31px; padding: 0 10px; border-radius: 8px; color: var(--mute); text-decoration: none; font-size: 13.5px }
+.sn-apps a svg { width: 16px; height: 16px; flex: none }
+.sn-apps a:hover { color: var(--ink); background: var(--soft) }
+html.mk2 .sidenav .dr-cfg { background: transparent !important; background-image: none !important; color: var(--mute) !important; box-shadow: none !important }
+@media (min-width: 1100px) { .topin .searchbtn, .top .secnav { display: none !important } }
+
+/* ---------- cabecera ---------- */
+.top { padding-block: calc(16px + env(safe-area-inset-top)) 12px !important }
+.topin { align-items: flex-end !important }
+.ptit { display: grid; gap: 2px; min-width: 0 }
+.ptit small:empty { display: none }
+.ptit small { font: 650 10.5px var(--fd); letter-spacing: .14em; text-transform: uppercase; color: var(--accent) }
+.top h1 { font: 700 clamp(26px, 3.4vw, 34px)/1.08 var(--fd) !important; letter-spacing: -.035em !important;
+  background: none !important; -webkit-text-fill-color: currentColor !important; color: var(--ink) !important }
+#subnav { gap: 2px; padding: 3px; border-radius: 12px; background: var(--card) !important; border: 1px solid var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-top: 12px }
+#subnav button { border-radius: 9px !important; font-size: 13.5px !important; padding: 7px 13px !important; white-space: nowrap; background: transparent !important; background-image: none !important; color: var(--mute) !important; box-shadow: none !important }
+#subnav button.on { background: var(--soft) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2, var(--line)) !important }
+#app-links { display: none !important }
+
+/* ---------- tipografía y superficies ---------- */
+.wrap h2 { font: 650 19px/1.25 var(--fd); letter-spacing: -.02em }
+.wrap h3 { font: 620 15.5px/1.3 var(--fd); letter-spacing: -.01em }
+.meta, .hint, .sub { color: var(--mute) }
+.card { border-radius: var(--r-lg) !important; border: 1px solid var(--line); padding: clamp(16px, 2vw, 22px) }
+html.mk2 .card { background: var(--card) !important; box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset, 0 22px 44px -28px rgba(0, 0, 0, .85) !important }
+.grid2 { gap: 16px !important; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)) !important }
+.kpi div { border-radius: var(--r-md) !important; border: 1px solid var(--line) }
+.kpi small { font-size: 11.5px !important; letter-spacing: .02em }
+.kpi strong { font: 700 26px/1.1 var(--fd) !important; letter-spacing: -.03em; font-variant-numeric: tabular-nums }
+.list { border: 1px solid var(--line); border-radius: var(--r-md) !important }
+html.mk2 .list { background: var(--field) !important }
+.lrow { min-height: 46px }
+html.mk2 .lrow:hover { background: var(--soft) }
+.pill { border-radius: 6px !important; font-weight: 600 !important }
+html.mk2 .pill.due { background: rgba(255, 107, 107, .14) !important; color: var(--err) !important }
+html.mk2 .pill.soon { background: var(--tint) !important; color: var(--accent2) !important }
+
+/* botones */
+html.mk2 .wrap button:not(.ghost):not(.x):not(.alb):not(.trk-play):not([class*=tab]):not(.nt):not(.story):not(.mini):not(.lrow):not(.secnav button):not(#subnav button):not(.hq):not(.chips button):not(.st button):not(.prow button):not(.sd-s):not(.seg button):not(.radio-cta):not(.mbtn):not(.searchbtn):not(.pagebtn),
+html.mk2 .modal button:not(.ghost):not(.x) {
+  background: var(--btn) !important; background-image: none !important; color: var(--btnink) !important; font-weight: 650;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .4) inset, 0 8px 20px -14px rgba(0, 0, 0, .9) }
+html.mk2 .ghost, html.mk2 button.ghost, html.mk2 a.ghost { background: var(--soft) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
+html.mk2 .ghost:hover { border-color: var(--line2) !important; background: var(--soft2) !important }
+.actions { gap: 8px !important; margin-top: 14px }
+.actions .ghost { border-radius: 10px; padding: 8px 13px; font-size: 13.5px; text-decoration: none }
+
+/* entradas */
+html.mk2 input:not([type=checkbox]):not([type=radio]):not([type=range]), html.mk2 select, html.mk2 textarea {
+  background: var(--field) !important; border: 1px solid var(--line) !important; color: var(--ink) !important; border-radius: 11px }
+html.mk2 input:focus, html.mk2 select:focus, html.mk2 textarea:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 4px var(--tint) !important; outline: none }
+html.mk2 ::selection { background: rgba(255, 122, 69, .32) }
+
+/* modales, avisos, botón + */
+.modal { -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%) }
+html.mk2 .modal { background: rgba(0, 0, 0, .55) !important }
+html.mk2 .modal .card { border: 1px solid var(--line2); box-shadow: 0 40px 100px -24px #000, 0 1px 0 rgba(255, 255, 255, .07) inset !important }
+html.mk2 .sheetlist button { background: transparent !important; background-image: none !important; color: var(--ink) !important; box-shadow: none !important; border-radius: 10px }
+html.mk2 .sheetlist button:hover, html.mk2 .sheetlist button.sel, html.mk2 .sheetlist button[aria-selected=true] { background: var(--soft) !important }
+html.mk2 .sheetlist button svg { color: var(--accent) }
+html.mk2 .toast { background: rgba(28, 28, 31, .94) !important; border: 1px solid var(--line2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px) }
+html.mk2 .fab { background: var(--accent) !important; color: var(--onaccent) !important; box-shadow: 0 14px 30px -12px rgba(255, 122, 69, .8) !important; font-weight: 500 }
+@media (min-width: 960px) { .fab { right: 28px !important; bottom: 28px !important } }
+
+/* barra inferior (móvil) */
+html.mk2 .tabbar { background: rgba(11, 11, 12, .82) !important; border-top: 1px solid var(--line) }
+html.mk2 .tabbar button { color: var(--faint) !important; background: transparent !important; background-image: none !important; box-shadow: none !important }
+html.mk2 .tabbar button.on { color: var(--ink) !important }
+html.mk2 .tabbar button.on svg { color: var(--accent) !important; background: var(--tint) !important }
+
+/* esqueleto */
+html.mk2 .skel i { background: linear-gradient(90deg, var(--soft) 30%, var(--soft2) 50%, var(--soft) 70%) 0 0/300% 100% !important }
+
+/* ---------- Inicio v2 ---------- */
+.hv2 { display: grid; gap: 18px }
+.hv2-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 20px; padding: 6px 0 4px }
+.hv2-hero h2 { margin: 0; font: 700 clamp(28px, 4.2vw, 44px)/1.04 var(--fd) !important; letter-spacing: -.04em !important }
+.hv2-hero p { margin: 6px 0 0; color: var(--mute) }
+.hv2-hero .acc { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap }
+.hv2-kpis { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) }
+.hv2-k { display: grid; gap: 4px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line); text-align: left; cursor: pointer;
+  color: var(--ink); font: inherit; transition: border-color .18s, transform .15s var(--e) }
+.hv2-k:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); transform: translateY(-1px) }
+.hv2-k span { font-size: 12px; color: var(--mute) }
+.hv2-k b { font: 700 28px/1 var(--fd); letter-spacing: -.035em; font-variant-numeric: tabular-nums }
+.hv2-k em { font-style: normal; font-size: 12px; color: var(--faint, var(--mute)) }
+.hv2-quick { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) }
+.wrap .hv2-quick .hq { display: flex !important; flex-direction: column; align-items: flex-start; gap: 22px; min-height: 104px; padding: 16px !important; border-radius: var(--r-lg) !important;
+  text-align: left; font-weight: 600; font-size: 14px }
+.hv2-quick .hq svg { width: 22px; height: 22px; color: var(--accent) }
+html.mk2 .hv2-quick .hq { background: var(--card) !important; border: 1px solid var(--line) !important }
+html.mk2 .hv2-quick .hq:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important; background: var(--soft) !important }
+.hv2-sec { display: flex; align-items: baseline; gap: 10px; margin: 10px 0 -4px }
+.hv2-sec h2 { margin: 0 }
+.hv2-sec small { color: var(--mute) }
+.hv2 .grid2 > .card > h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px !important }
+.hv2 .grid2 > .card > h3::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--accent) }
+
+/* móvil */
+@media (max-width: 959px) {
+  .hv2-hero .acc { margin-left: 0 }
+  .hv2-quick { grid-template-columns: repeat(3, 1fr) }
+  .wrap .hv2-quick .hq { min-height: 88px; gap: 14px; font-size: 13px }
+}
+@media (max-width: 520px) { .hv2-quick { grid-template-columns: repeat(2, 1fr) } .hv2-kpis { grid-template-columns: repeat(2, 1fr) } }
+@media (prefers-reduced-motion: no-preference) {
+  .hv2 > * { animation: hv2in .4s var(--e) both } .hv2 > *:nth-child(2) { animation-delay: .04s } .hv2 > *:nth-child(3) { animation-delay: .08s }
+  @keyframes hv2in { from { opacity: 0; transform: translateY(6px) } }
+}
+
+/* ajustes de prioridad frente a los estilos antiguos */
+html.mk2 .wrap button.ghost.hv2-k { background: var(--card) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset !important; border-radius: var(--r-lg) !important; font-weight: 400 }
+html.mk2 .wrap button.ghost.hv2-k:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important }
+html.mk2 body .sidenav button.sn-search { background: var(--field) !important; color: var(--mute) !important }
+html.mk2 .top .pagebtn { background: var(--soft) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
+@media (min-width: 1100px) { .top .pagebtn { display: none !important } }
+.hv2, .hv2 > * { min-width: 0 }
+@media (max-width: 520px) {
+  .hv2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
+  .hv2-quick { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
+  .hv2-hero h2 { font-size: 28px !important }
+  .hv2-k b { font-size: 24px }
+}
+html.mk2 .top button:not(.on) { background: var(--soft) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
+
+html.mk2 #top#top button:not(.on) { background: var(--soft) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
+html.mk2 #top#top .mbtn svg, html.mk2 #top#top .searchbtn svg { color: var(--ink) }
+html.mk2 .seg { background: var(--card) !important; border: 1px solid var(--line); padding: 3px !important; border-radius: 12px !important }
+html.mk2 .wrap .seg button { background: transparent !important; color: var(--mute) !important; box-shadow: none !important; border: 0 !important }
+html.mk2 .wrap .seg button.on { background: var(--soft2) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2) !important }
+html.mk2 .wrap .radio-cta { background: linear-gradient(135deg, rgba(255, 122, 69, .16), rgba(255, 122, 69, .04)), var(--card) !important; color: var(--ink) !important;
+  border: 1px solid rgba(255, 122, 69, .28) !important; box-shadow: none !important }
+html.mk2 .wrap .radio-cta svg { color: var(--accent) }
