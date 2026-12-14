@@ -20,7 +20,7 @@ const DB = {
   put: (c, id, o) => dbRequest(`/api/db/${c}/${id}`, {method: "PUT", headers: {"Content-Type":"application/json"}, body: JSON.stringify(o)}),
   del: (c, id) => dbRequest(`/api/db/${c}/${id}`, {method: "DELETE"}),
 };
-const DEFAULT_SETTINGS = {id: "yo", compis: "Persona 1, Persona 2, Persona 3", presupuesto: 100, comensales: 3, proteina: 1.8,
+const DEFAULT_SETTINGS = {id: "yo", compis: (window.PERFIL?.compis || ["Yo"]).join(", "), presupuesto: 100, comensales: 3, proteina: 1.8,
   negocio: "", email: "", telefono: "", web: "", voz_baja: "", voz_alta: ""};
 async function settings() {
   if (window.ME?.role === "friend") return {...DEFAULT_SETTINGS, ...(await (await fetch("/api/casa/ajustes")).json())};

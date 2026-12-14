@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import sys
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
@@ -138,6 +139,7 @@ class InicioTests(unittest.TestCase):
                            ("/api/mac/studio/juego/tests", {}), ("/api/mac/studio/juego/abrir", {})):
             self.assertEqual(self.client.post(path, json=body, headers=friend).status_code, 403, path)
 
+    @unittest.skipUnless(sys.platform == "darwin", "Integración nativa del Studio")
     def test_music_rejects_escape_and_opens_known_file(self):
         base = self.root / "Documents/A"
         base.mkdir(parents=True)
@@ -154,6 +156,7 @@ class InicioTests(unittest.TestCase):
             self.assertEqual(self.client.post(path, json={"ruta": project.name}).status_code, 200)
             run.assert_called_once_with("/usr/bin/open", str(project))
 
+    @unittest.skipUnless(sys.platform == "darwin", "Integración nativa del Studio")
     def test_services_discover_status_guard_and_restart(self):
         sede_app = self.root / "Applications/Sede.app"
         sede_app.mkdir(parents=True)
@@ -179,6 +182,7 @@ class InicioTests(unittest.TestCase):
             self.assertEqual(self.client.post(path, json={"id": "sede", "accion": "abrir"}).status_code, 200)
             run.assert_called_once_with("/usr/bin/open", str(sede_app))
 
+    @unittest.skipUnless(sys.platform == "darwin", "Integración nativa del Studio")
     def test_game_runs_in_disposable_copy(self):
         game = self.root / "Developer/Cielo-Roto"
         game.mkdir(parents=True)
@@ -201,6 +205,7 @@ class InicioTests(unittest.TestCase):
             result = self.client.post("/api/mac/studio/juego/tests", json={})
             self.assertEqual(result.json(), {"codigo": 1, "salida": "Prueba fallida"})
 
+    @unittest.skipUnless(sys.platform == "darwin", "Integración nativa del Studio")
     def test_repo_status_reads_ahead_and_dirty_without_push(self):
         repo = self.root / "Makoy"
         (repo / ".git").mkdir(parents=True)

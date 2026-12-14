@@ -11,6 +11,8 @@ Referencias consultadas el 13-12-2026 (orientativas, de páginas comerciales):
 - Optimizar ficha de Google en Fiverr: 100–200 $ (es.fiverr.com).
 - Expositor NFC de reseñas: ~8 € (shein.com); pegatinas NTAG213 ~0,30–1 €/ud (sin verificar).
 """
+import perfil_app
+
 
 SERVICIOS = {
     "web": {"nombre": "Web de una página", "precio": 250, "tipo": "Pago único", "horas": 6,
@@ -106,21 +108,36 @@ def ganchos(diag: dict, n: int = 2) -> str:
 
 
 def mensaje(f: dict, diag: dict, con_demo: bool = False) -> str:
-    """Primer contacto por WhatsApp, corto y natural. Álvaro lo revisa y lo envía él."""
-    ver = " Os he preparado un ejemplo con vuestro nombre, ¿os lo paso y lo veis en el móvil?" if con_demo else " ¿Os puedo enseñar un ejemplo en 5 minutos, sin compromiso?"
-    return (f"Hola, ¿qué tal? Soy Álvaro, de Vigo. He visto {f['nombre']} y no os he encontrado web. "
-            f"Hago {ganchos(diag)}.{ver} Un saludo.")
+    """Primer WhatsApp: solo pide permiso para enseñarlo (pasarse o llamar). No adjunta nada todavía."""
+    yo = perfil_app.get("nombre")
+    hecho = "Os he preparado ya un ejemplo con vuestro nombre" if con_demo else "Tengo un ejemplo que os encajaría"
+    return (f"Hola, ¿qué tal? Soy {yo}, de {perfil_app.get('ciudad')}. He visto {f['nombre']} y me ha gustado mucho lo que hacéis. "
+            f"Hago {ganchos(diag)} para negocios de la zona. {hecho}. "
+            "¿Os vendría bien que me pasara un día por ahí o que os llamara 5 minutos para enseñároslo? "
+            "Decidme qué día y hora os va mejor. Sin compromiso 🙂")
+
+
+def mensaje_si(f: dict, diag: dict) -> str:
+    """Segundo WhatsApp, solo si dicen que sí: confirma la cita y adjunta la web y el sistema."""
+    p = diag["propuesta"]
+    lista = "\n".join(f"• {x['nombre']}: {x['precio']} €" for x in p["lineas"])
+    return (f"¡Genial, gracias! Os paso por aquí la web de ejemplo de {f['nombre']} (os adjunto el archivo: abridlo en el móvil). "
+            "Además de la web, el sistema incluye que vuestros clientes reserven solos, una ficha de cada cliente, "
+            "recordatorios para que no os dejen plantados y la caja del día para llevar el dinero al momento.\n\n"
+            f"Lo que os propondría:\n{lista}\nTodo junto: {p['pack']} €"
+            + (f", y {p['mantenimiento']} €/mes de mantenimiento si queréis, sin permanencia" if p.get("mantenimiento") else "")
+            + ".\n\nEl día que quedemos os lo enseño funcionando y lo ajustamos a vuestra forma de trabajar. ¡Hasta entonces!")
 
 
 def correo(f: dict, diag: dict, con_demo: bool = False) -> dict:
     p = diag["propuesta"]
     lista = "\n".join(f"- {x['nombre']}: {x['precio']} €" for x in p["lineas"])
-    cuerpo = (f"Hola:\n\nSoy Álvaro, de Vigo. Hago webs y herramientas sencillas para negocios de la zona. "
+    cuerpo = (f"Hola:\n\nSoy {perfil_app.get('nombre')}, de {perfil_app.get('ciudad')}. Hago webs y herramientas sencillas para negocios de la zona. "
               f"He visto {f['nombre']} y no he encontrado vuestra web, así que he preparado un ejemplo con vuestro nombre"
               + (" (os lo adjunto: ábrelo en el móvil)" if con_demo else " que os puedo enseñar en 5 minutos") + ".\n\n"
               f"Lo que os propondría:\n{lista}\n\nTodo junto: {p['pack']} € (sin IVA), pago único. "
               f"Si después queréis que os cambie precios u horarios, {p['mantenimiento']} €/mes, sin permanencia.\n\n"
-              "Si no os interesa, no os vuelvo a escribir. Un saludo,\nÁlvaro")
+              "Si no os interesa, no os vuelvo a escribir. Un saludo,\n" + str(perfil_app.get("nombre")))
     return {"asunto": f"Una web para {f['nombre']}", "cuerpo": cuerpo}
 
 
@@ -129,7 +146,7 @@ def guion(f: dict, diag: dict) -> list[str]:
     p = diag["propuesta"]
     primero = p["lineas"][0]
     pasos = [
-        f"Saluda: «Hola, ¿hablo con {f['nombre']}? Soy Álvaro, de Vigo. Te robo un minuto, ¿te pillo bien?» Si están con un cliente, pregunta a qué hora vuelves a llamar.",
+        f"Saluda: «Hola, ¿hablo con {f['nombre']}? Soy {perfil_app.get('nombre')}, de {perfil_app.get('ciudad')}. Te robo un minuto, ¿te pillo bien?» Si están con un cliente, pregunta a qué hora vuelves a llamar.",
         f"Motivo: «He visto que no tenéis web y os he preparado un ejemplo con vuestro nombre. ¿Te lo mando por WhatsApp y lo ves?»",
     ]
     if primero["id"] == "web_reservas" and f.get("categoria") == "restaurant":

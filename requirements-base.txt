@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+python-multipart
+mido
+yt-dlp
+numpy
+segno
+pillow
+pywebpush
+PyYAML

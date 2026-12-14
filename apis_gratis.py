@@ -17,6 +17,7 @@ Prueba desde terminal:  .venv/bin/python apis_gratis.py
 
 Comprobadas el 06-12-2026; todas responden sin registro ni clave.
 """
+import perfil_app
 import json
 import threading
 import time
@@ -31,7 +32,7 @@ from fastapi import HTTPException, Request
 UA = "Makoy/1.0 (app personal; uso no comercial)"
 TTL = 600
 MAX_BYTES = 3_000_000
-VIGO = {"lat": "42.24", "lon": "-8.72"}
+VIGO = {"lat": str(perfil_app.get("lat")), "lon": str(perfil_app.get("lon"))}  # la ciudad del perfil
 RITMO = {"search.openfoodfacts.org": 1.0}  # segundos mínimos entre peticiones
 
 
@@ -209,7 +210,7 @@ def _titulo_wiki(q: str) -> str:
 # id: (categoría, título, descripción, parámetros permitidos con su valor por defecto, URL, mapeo)
 
 CONECTORES = {
-    "tiempo": ("Casa", "Tiempo", "Ahora y próximos 3 días (Open-Meteo). Por defecto, Vigo.", {**VIGO},
+    "tiempo": ("Casa", "Tiempo", "Ahora y próximos 3 días (Open-Meteo). Por defecto, tu ciudad (perfil).", {**VIGO},
                lambda p: _q("https://api.open-meteo.com/v1/forecast", latitude=_coord(p["lat"], 90), longitude=_coord(p["lon"], 180),
                             current="temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
                             daily="weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
@@ -221,7 +222,7 @@ CONECTORES = {
     "mar": ("Casa", "Estado del mar", "Olas y temperatura del agua en la ría (Open-Meteo Marine).", {"lat": "42.2", "lon": "-8.8"},
             lambda p: _q("https://marine-api.open-meteo.com/v1/marine", latitude=_coord(p["lat"], 90), longitude=_coord(p["lon"], 180),
                          current="wave_height,wave_period,sea_surface_temperature", timezone="Europe/Madrid"), resumir_mar),
-    "lugar": ("Casa", "Buscar lugar", "Coordenadas de un sitio, para usarlas en tiempo/aire/mar.", {"q": "Cangas", "limite": "5"},
+    "lugar": ("Casa", "Buscar lugar", "Coordenadas de un sitio, para usarlas en tiempo/aire/mar.", {"q": perfil_app.get("ciudad"), "limite": "5"},
               lambda p: _q("https://geocoding-api.open-meteo.com/v1/search", name=p["q"], count=_lim(p),
                            language="es", countryCode="ES"), resumir_lugar),
     "festivos": ("Casa", "Festivos de España", "Festivos nacionales y autonómicos del año (Nager.Date).",
@@ -236,7 +237,7 @@ CONECTORES = {
     "cambio": ("Negocio", "Cambio de divisas", "Tipos de cambio del BCE (Frankfurter).", {"base": "EUR", "a": "USD,GBP"},
                lambda p: _q("https://api.frankfurter.dev/v1/latest", base=p["base"].upper()[:3], symbols=p["a"].upper()[:40]),
                resumir_cambio),
-    "wiki": ("Negocio", "Wikipedia", "Resumen de un artículo de Wikipedia en español.", {"q": "Vigo"},
+    "wiki": ("Negocio", "Wikipedia", "Resumen de un artículo de Wikipedia en español.", {"q": perfil_app.get("ciudad")},
              lambda p: "https://es.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(_titulo_wiki(p["q"]), safe=""),
              resumir_wiki),
     "itunes": ("Música", "Apple Music / iTunes", "Canciones con portada, preview de 30 s y enlace.", {"q": "yung lean", "limite": "10"},
@@ -352,7 +353,7 @@ def hoy():
     proximo = next((f for f in (f1 or []) + (f2 or []) if not f["pasado"] and f["ambito"] in ("Nacional", "ES-GA")), None)
     if proximo:
         proximo = {**proximo, "dias": (date.fromisoformat(proximo["fecha"]) - date.today()).days}
-    return {"lugar": "Vigo", "tiempo": t, "aire": a, "mar": m, "festivo": proximo}
+    return {"lugar": perfil_app.get("ciudad"), "tiempo": t, "aire": a, "mar": m, "festivo": proximo}
 
 
 def estado():

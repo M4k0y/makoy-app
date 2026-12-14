@@ -3,15 +3,15 @@
    colores Makoy Corp solo con html.mk2 (tema oscuro por defecto). Los temas claro y paletas propias siguen funcionando. */
 
 /* ---------- colores v2 ---------- */
-html.mk2, html.mk2 [data-sec] { --btn: #f2f1ee; --btnink: #0b0b0c;
-  --bg: #0b0b0c; --card: #141416; --soft: #1b1b1e; --soft2: #242427; --field: #0f0f11;
+html.mk2, html.mk2 [data-sec] { --btn: #f8f6f3; --btnink: #0d0e12;
+  --bg: #0d0e12; --card: #17181f; --soft: #20212a; --soft2: #2a2b36; --field: #111217;
   --line: rgba(255, 255, 255, .07); --line2: rgba(255, 255, 255, .13);
-  --ink: #f2f1ee; --mute: #a3a2a0; --faint: #6f6e6c;
-  --accent: #ff7a45; --accent2: #ffb36b; --tint: rgba(255, 122, 69, .14); --onaccent: #1a0d06;
-  --grad: linear-gradient(135deg, #ff9a5a, #ff6a3d); --bar: rgba(11, 11, 12, .8);
+  --ink: #f8f6f3; --mute: #b0afbb; --faint: #9594a3;
+  --onaccent: var(--accent-ink, #111114);
+  --grad: var(--accent); --bar: rgba(11, 11, 12, .8);
   --ok: #3ddc97; --err: #ff6b6b;
 }
-html.mk2 body { background: radial-gradient(1200px 420px at 60% -240px, rgba(255, 122, 69, .07), transparent 70%), #0b0b0c fixed !important }
+html.mk2 body { background: radial-gradient(1200px 420px at 60% -240px, color-mix(in srgb,var(--accent) 7%,transparent), transparent 70%), #0d0e12 fixed !important }
 :root { --sbw: 264px; --r-lg: 20px; --r-md: 14px; --r-sm: 10px; --e: cubic-bezier(.2, .8, .2, 1);
   --fd: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif }
 
@@ -54,7 +54,10 @@ html.mk2 .sidenav .dr-cfg { background: transparent !important; background-image
 #subnav { gap: 2px; padding: 3px; border-radius: 12px; background: var(--card) !important; border: 1px solid var(--line); max-width: 100%; overflow-x: auto; scrollbar-width: none; margin-top: 12px }
 #subnav button { border-radius: 9px !important; font-size: 13.5px !important; padding: 7px 13px !important; white-space: nowrap; background: transparent !important; background-image: none !important; color: var(--mute) !important; box-shadow: none !important }
 #subnav button.on { background: var(--soft) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2, var(--line)) !important }
-#app-links { display: none !important }
+/* selector de apps arriba (eco.js), como en todas las apps */
+#app-links:not([hidden]) { display: flex !important; margin: calc(12px + env(safe-area-inset-top)) 0 0 !important; overflow-x: auto; flex-wrap: nowrap !important; scrollbar-width: none }
+#app-links a { white-space: nowrap }
+@media (max-width: 959px) { #app-links { display: none !important } }
 
 /* ---------- tipografía y superficies ---------- */
 .wrap h2 { font: 650 19px/1.25 var(--fd); letter-spacing: -.02em }
@@ -88,7 +91,7 @@ html.mk2 .ghost:hover { border-color: var(--line2) !important; background: var(-
 html.mk2 input:not([type=checkbox]):not([type=radio]):not([type=range]), html.mk2 select, html.mk2 textarea {
   background: var(--field) !important; border: 1px solid var(--line) !important; color: var(--ink) !important; border-radius: 11px }
 html.mk2 input:focus, html.mk2 select:focus, html.mk2 textarea:focus { border-color: var(--accent) !important; box-shadow: 0 0 0 4px var(--tint) !important; outline: none }
-html.mk2 ::selection { background: rgba(255, 122, 69, .32) }
+html.mk2 ::selection { background: color-mix(in srgb,var(--accent) 32%,transparent) }
 
 /* modales, avisos, botón + */
 .modal { -webkit-backdrop-filter: blur(10px) saturate(140%); backdrop-filter: blur(10px) saturate(140%) }
@@ -98,7 +101,7 @@ html.mk2 .sheetlist button { background: transparent !important; background-imag
 html.mk2 .sheetlist button:hover, html.mk2 .sheetlist button.sel, html.mk2 .sheetlist button[aria-selected=true] { background: var(--soft) !important }
 html.mk2 .sheetlist button svg { color: var(--accent) }
 html.mk2 .toast { background: rgba(28, 28, 31, .94) !important; border: 1px solid var(--line2); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px) }
-html.mk2 .fab { background: var(--accent) !important; color: var(--onaccent) !important; box-shadow: 0 14px 30px -12px rgba(255, 122, 69, .8) !important; font-weight: 500 }
+html.mk2 .fab { background: var(--accent) !important; color: var(--onaccent) !important; box-shadow: 0 14px 30px -12px color-mix(in srgb,var(--accent) 80%,transparent) !important; font-weight: 500 }
 @media (min-width: 960px) { .fab { right: 28px !important; bottom: 28px !important } }
 
 /* barra inferior (móvil) */
@@ -148,18 +151,11 @@ html.mk2 .hv2-quick .hq:hover { border-color: color-mix(in srgb, var(--accent) 4
 }
 
 /* ajustes de prioridad frente a los estilos antiguos */
-html.mk2 .wrap button.ghost.hv2-k { background: var(--card) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .05) inset !important; border-radius: var(--r-lg) !important; font-weight: 400 }
-html.mk2 .wrap button.ghost.hv2-k:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent) !important }
 html.mk2 body .sidenav button.sn-search { background: var(--field) !important; color: var(--mute) !important }
 html.mk2 .top .pagebtn { background: var(--soft) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
 @media (min-width: 1100px) { .top .pagebtn { display: none !important } }
 .hv2, .hv2 > * { min-width: 0 }
 @media (max-width: 520px) {
-  .hv2-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
-  .hv2-quick { grid-template-columns: repeat(2, minmax(0, 1fr)) !important }
-  .hv2-hero h2 { font-size: 28px !important }
-  .hv2-k b { font-size: 24px }
 }
 html.mk2 .top button:not(.on) { background: var(--soft) !important; background-image: none !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: none !important }
 
@@ -168,6 +164,103 @@ html.mk2 #top#top .mbtn svg, html.mk2 #top#top .searchbtn svg { color: var(--ink
 html.mk2 .seg { background: var(--card) !important; border: 1px solid var(--line); padding: 3px !important; border-radius: 12px !important }
 html.mk2 .wrap .seg button { background: transparent !important; color: var(--mute) !important; box-shadow: none !important; border: 0 !important }
 html.mk2 .wrap .seg button.on { background: var(--soft2) !important; color: var(--ink) !important; box-shadow: inset 0 0 0 1px var(--line2) !important }
-html.mk2 .wrap .radio-cta { background: linear-gradient(135deg, rgba(255, 122, 69, .16), rgba(255, 122, 69, .04)), var(--card) !important; color: var(--ink) !important;
-  border: 1px solid rgba(255, 122, 69, .28) !important; box-shadow: none !important }
+html.mk2 .wrap .radio-cta { background: linear-gradient(135deg, color-mix(in srgb,var(--accent) 16%,transparent), color-mix(in srgb,var(--accent) 4%,transparent)), var(--card) !important; color: var(--ink) !important;
+  border: 1px solid color-mix(in srgb,var(--accent) 28%,transparent) !important; box-shadow: none !important }
 html.mk2 .wrap .radio-cta svg { color: var(--accent) }
+
+/* anillos y juego (como Bóveda/Optimizador y Arena de Codex) */
+.hv2-rings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px }
+.hv2-ring { position: relative; display: grid; justify-items: center; text-align: center; gap: 2px }
+.hv2-ring svg { width: 76px; height: 76px; transform: rotate(-90deg) }
+.hv2-ring circle { fill: none; stroke-width: 6 }
+.hv2-ring .tr { stroke: var(--soft2, var(--soft)) }
+.hv2-ring .va { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray .6s var(--e) }
+.hv2-ring.mal .va { stroke: var(--err) }
+.hv2-ring b { position: absolute; top: 26px; font: 700 15px var(--fd); font-variant-numeric: tabular-nums }
+.hv2-ring span { font-weight: 600; font-size: 13px; margin-top: 4px }
+.hv2-ring small { color: var(--mute); font-size: 11.5px }
+.hv2-game { display: flex; gap: 12px; align-items: center; color: inherit; text-decoration: none; padding: 8px; margin: -8px; border-radius: 14px; transition: background .18s }
+.hv2-game:hover { background: var(--soft) }
+.hv2-game img { width: 64px; height: 86px; object-fit: cover; border-radius: 10px; box-shadow: 0 10px 24px -12px #000 }
+.hv2-game b { display: block; font: 650 16px/1.2 var(--fd) }
+.hv2-game small { color: var(--mute) }
+
+/* Ría · Inicio */
+.hv2 { gap:16px; grid-template-columns:minmax(0,1fr) }
+.hv2 > :empty { display:none }
+.hv2 .hv2-hero {
+  isolation:isolate; position:relative; overflow:hidden; border-radius:22px;
+  background:#161520; color:#fff; padding:clamp(22px,3vw,38px);
+  flex-direction:column; align-items:start; justify-content:center; gap:20px;
+}
+.ria,.hv2-hero::before { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
+.hv2-hero .ria { left:auto; width:min(100%,760px); max-width:none }
+.hv2-hero::before {
+  content:""; z-index:0; pointer-events:none; left:auto; width:min(100%,760px);
+  background:linear-gradient(90deg,#161520,transparent 71%);
+}
+.hv2-hero > :not(svg) { position:relative }
+.hv2 .hv2-hero h2 { margin:0!important }
+.hv2-hero time { display:block; font:650 11px var(--fd); letter-spacing:.14em; color:#ffd0ad; text-transform:uppercase; margin-bottom:11px }
+.hv2 .hv2-hero h2 { font-size:clamp(27px,3vw,42px)!important; color:white!important; text-wrap:balance }
+.hv2 .hv2-hero p { color:#e4dee6; font-size:14px }
+.hv2 .hv2-hero .acc { margin:0; gap:6px }
+html body .wrap .hv2-hero .acc button.ghost {
+  min-height:36px!important; padding:8px 13px!important; font-size:13px!important;
+  background:#ffffff12!important; border:1px solid #ffffff24!important; border-radius:9px!important; color:white!important
+}
+html body .wrap .hv2-hero .acc button.ghost:hover { background:#ffffff30!important }
+.hv2 .hv2-kpis {
+  grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; padding:6px;
+  background:var(--card); border:1px solid var(--line); border-radius:16px
+}
+html body .wrap .hv2-kpis button.ghost.hv2-k {
+  position:relative; background:transparent!important; border:0!important; box-shadow:none!important;
+  padding:12px!important; border-radius:10px!important; min-width:0; align-content:start; gap:7px
+}
+.hv2-k + .hv2-k::before { content:""; position:absolute; inset:14% auto 14% 0; width:1px; background:var(--line) }
+.hv2-k b { grid-row:1; font-size:26px }
+.hv2-k em { display:none }
+.hv2-k span { white-space:normal; line-height:1.35 }
+.hv2 .hv2-quick { grid-template-columns:repeat(6,minmax(0,1fr)) }
+html body .wrap .hv2-quick button.hq {
+  gap:12px; min-height:94px; padding:13px!important; font-size:13px!important;
+  border-radius:14px!important; white-space:normal; text-align:left
+}
+.hq { --tone:#ffb58a }
+.hq:nth-child(2) { --tone:#ac9bff }
+.hq:nth-child(3) { --tone:#79dabe }
+.hq:nth-child(4) { --tone:#84bdff }
+.hq:nth-child(5) { --tone:#f7ce7f }
+.hq:nth-child(6) { --tone:#fa95b6 }
+.hv2 .hq svg {
+  color:color-mix(in srgb,var(--tone) 80%,var(--ink)); background:color-mix(in srgb,var(--tone) 13%,transparent);
+  box-sizing:border-box; width:34px; height:34px; padding:7px; border-radius:10px
+}
+html body .wrap .hv2-kpis button.ghost.hv2-k:hover,html body .wrap .hv2-quick button.hq:hover { background:var(--soft)!important }
+.hv2 .hv2-sec h2,.hv2 .hrow-h h3 { margin:0!important; font:650 20px/1.3 var(--fd)!important; letter-spacing:-.03em!important }
+html body .wrap #homeProj .htile { background:none!important; border:0!important; padding:0!important; text-align:left }
+html body .wrap .alb-cover.alb-ph {
+  background:repeating-radial-gradient(circle at 75% 25%,transparent 0 5px,#ffffff40 6px,transparent 7px),
+    linear-gradient(135deg,hsl(var(--h) 58% 65%),hsl(calc(var(--h) + 52) 48% 18%))!important;
+  color:white!important; text-shadow:0 2px 12px #0008
+}
+@media(max-width:950px) {
+  .hv2 .hv2-quick { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .hv2-hero::before { background:linear-gradient(90deg,#161520f5,#161520a8 42%,transparent 85%) }
+}
+@media(max-width:700px) {
+  .hv2 { gap:12px }
+  .hv2 .hv2-hero { padding:18px 14px 14px; gap:24px; border-radius:16px }
+  .hv2-hero .ria { width:100%; transform:translateX(30%) }
+  .hv2-hero::before { background:linear-gradient(90deg,#161520 30%,#16152085 54%,transparent),linear-gradient(0deg,#10111c,transparent 48%) }
+  .hv2-hero time { font-size:10px; letter-spacing:.08em }
+  .hv2 .hv2-hero h2 { font-size:25px!important; max-width:8em }
+  .hv2 .hv2-hero p { max-width:16em; font-size:12px }
+  html body .wrap .hv2-hero .acc button.ghost { font-size:12px!important; padding:7px 9px!important; min-height:40px!important }
+  .hv2 .hv2-kpis { display:flex; overflow:auto; scrollbar-width:none; scroll-snap-type:x proximity }
+  .hv2-kpis .hv2-k { flex:0 0 31%; scroll-snap-align:start }
+  .hv2-k b { font-size:22px }
+  .hv2 .hv2-quick { gap:7px }
+  html body .wrap .hv2-quick button.hq { padding:10px!important; font-size:12px!important; gap:8px }
+}

@@ -22,6 +22,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 860),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(srgbRed: 11 / 255, green: 11 / 255, blue: 12 / 255, alpha: 1)
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.title = "Clientes"; window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 390, height: 600)

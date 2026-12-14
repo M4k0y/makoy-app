@@ -6,7 +6,6 @@ const macRing = (pct, label, sub, warn) => { const r = 26, c = 2 * Math.PI * r, 
   return `<div class="mc-ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="mc-tr"/>
     <circle cx="32" cy="32" r="${r}" class="mc-fg${warn ? " warn" : ""}" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - p / 100)}"/></svg>
     <b>${pct == null ? "—" : Math.round(p) + "%"}</b><span>${label}</span><small class="muted">${sub}</small></div>`; };
-const macDiskRing = (t, d) => d ? macRing(d.usado / d.total * 100, t, `${bytes(d.libre)} libres`, d.libre / d.total < .1) : macRing(null, t, "No conectado");
 let macPend;
 let macUltimo;
 let openView;
@@ -51,8 +50,8 @@ async function resumen(root) {
   if (!root.isConnected) return;
   const recs = commands.recomendaciones.filter(r => r.nivel !== "siguiente").slice(0, 3);
   const memory = d.memoria;
-  root.innerHTML = `<div class="panel"><h2>Estado del Mac</h2>
-    <div class="mc-rings">${macDiskRing("Mac", d.mac)}${macDiskRing("EXT", d.ext)}
+  root.innerHTML = `<div class="mk-card"><h2>Estado del Mac</h2>
+    <div class="mc-rings">
     ${memory ? macRing((1 - memory.disponible / memory.total) * 100, "RAM", `${bytes(memory.disponible)} libres`, memory.disponible < 1024 ** 3 * .8) : ""}
     ${d.cpu ? macRing(d.cpu.pct, "CPU", `carga ${esc(String(d.cpu.carga).replace(".", ","))}`, d.cpu.pct > 90) : ""}</div>
     <p class="muted">${[
@@ -61,8 +60,8 @@ async function resumen(root) {
       d.despierto && "Se mantiene despierto",
       d.moviendo && `${d.moviendo} moviéndose a Bandeja`,
     ].filter(Boolean).join(" · ")}</p></div>
-    ${recs.length ? `<div class="panel"><h2>Recomendaciones</h2>${macRecs(recs)}</div>` : ""}
-    <div class="panel"><h2>Limpieza de Documentos</h2>
+    ${recs.length ? `<div class="mk-card"><h2>Recomendaciones</h2>${macRecs(recs)}</div>` : ""}
+    <div class="mk-card"><h2>Limpieza de Documentos</h2>
       <p class="muted">${cleanup.error ? esc(cleanup.error) : cleanup.corriendo ? "En marcha" : cleanup.terminado ? "Terminada" : cleanup.items.length ? "Parada" : "Sin actividad de limpieza."}</p>
       ${cleanup.items.length ? `<ul>${cleanup.items.map(item => `<li>${esc(item.nombre)} · ${item.estado === "hecho" ? "Hecho" : item.estado === "fallo" ? "Error · no se borró nada" : "Pendiente"}</li>`).join("")}</ul>` : ""}
       ${cleanup.df ? `<pre>${esc(cleanup.df)}</pre>` : ""}</div>`;
@@ -72,8 +71,8 @@ async function resumen(root) {
 /* ---------- Terminal: comandos con botón, salida en directo y qué hacer después ---------- */
 const terminal = async v => {
   const $ = selector => v.querySelector(selector);
-  v.innerHTML = `<div class="panel" id="tmRecC"><b>Siguiente paso</b><div id="tmRec"><p class="muted">Cargando…</p></div></div>
-    <div class="panel tm-con" id="tmCon" hidden><div class="tm-h"><b id="tmT"></b><small class="muted" id="tmS"></small><button class="ghost" id="tmStop" hidden>Parar</button><button class="ghost" id="tmX" aria-label="Cerrar consola">✕</button></div>
+  v.innerHTML = `<div class="mk-card" id="tmRecC"><b>Siguiente paso</b><div id="tmRec"><p class="muted">Cargando…</p></div></div>
+    <div class="mk-card tm-con" id="tmCon" hidden><div class="tm-h"><b id="tmT"></b><small class="muted" id="tmS"></small><button class="danger" id="tmStop" hidden>Parar</button><button class="ghost" id="tmX" aria-label="Cerrar consola">✕</button></div>
       <pre class="tm-out" id="tmOut"></pre></div>
     <div id="tmCmds"></div>`;
   let run = null, desde = 0, pTimer;
@@ -84,7 +83,7 @@ const terminal = async v => {
       $("#tmRec").innerHTML = macRecs(d.recomendaciones) || `<p class="muted" style="margin:6px 0 0">Todo en orden. No hay nada urgente.</p>`;
       macRecBind($("#tmRec"), d.recomendaciones, recs);
       return d;
-    } catch (e) { $("#tmRec").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return {comandos: []}; }
+    } catch (e) { $("#tmRec").innerHTML = `<p class="error">${esc(e.message)}</p>`; return {comandos: []}; }
   };
   const poll = async () => {
     clearTimeout(pTimer); if (!run || !v.isConnected || !$("#tmOut")) return;
@@ -114,7 +113,7 @@ const terminal = async v => {
   const d = await recs();
   if (!v.isConnected) return;
   const cats = [...new Set(d.comandos.map(c => c.categoria))];
-  $("#tmCmds").innerHTML = cats.map(cat => `<div class="panel"><b>${esc(cat)}</b><div class="mc-acts" style="margin-top:10px">${d.comandos.filter(c => c.categoria === cat).map(c =>
+  $("#tmCmds").innerHTML = cats.map(cat => `<div class="mk-card"><b>${esc(cat)}</b><div class="mc-acts" style="margin-top:10px">${d.comandos.filter(c => c.categoria === cat).map(c =>
     `<button class="ghost" data-cmd="${esc(c.id)}"><b>${esc(c.titulo)}</b><small>${esc(c.descripcion)}</small></button>`).join("")}</div></div>`).join("")
     + `<p class="muted" style="margin:0 4px 16px">Para añadir tus propios scripts, edítalos en el Mac en Documentos › Makoy › comandos.json. Desde la app solo se ejecutan, nunca se escriben.</p>`;
   v.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => lanzar(d.comandos.find(c => c.id === b.dataset.cmd)));
@@ -122,9 +121,9 @@ const terminal = async v => {
 };
 
 const sistema = v => {
-  v.innerHTML = `<div class="panel"><b>Acciones rápidas</b><div class="mc-acts" id="mcA" style="margin-top:10px"><p class="muted">Cargando…</p></div></div>
-    <div class="panel"><b>Apps abiertas</b><div id="mcApps" style="margin-top:8px"><p class="muted">Cargando…</p></div></div>
-    <div class="panel"><b>Liberar espacio del Mac</b><p class="muted" style="margin:4px 0 8px">Quita la copia local de una carpeta de Documentos. No borra nada: sigue en iCloud y se baja al abrirla.</p>
+  v.innerHTML = `<div class="mk-card"><b>Acciones rápidas</b><div class="mc-acts" id="mcA" style="margin-top:10px"><p class="muted">Cargando…</p></div></div>
+    <div class="mk-card"><b>Apps abiertas</b><div id="mcApps" style="margin-top:8px"><p class="muted">Cargando…</p></div></div>
+    <div class="mk-card"><b>Liberar espacio del Mac</b><p class="muted" style="margin:4px 0 8px">Quita la copia local de una carpeta de Documentos. No borra nada: sigue en iCloud y se baja al abrirla.</p>
       <button class="ghost" id="macEspB">Ver qué ocupa</button><div id="macEsp"></div></div>`;
   const $ = q => v.querySelector(q);
   const acc = (accion, valor) => api("/api/mac/accion", {accion, valor});
@@ -147,7 +146,7 @@ const sistema = v => {
       $("#mcApps").innerHTML = as.map(a => `<div class="row"><span class="grow">${esc(a.nombre)}</span>${a.protegida ? `<small class="muted">Del sistema</small>` : `<button class="ghost" data-q="${esc(a.nombre)}">Cerrar</button>`}</div>`).join("") || `<p class="muted">Ninguna</p>`;
       v.querySelectorAll("[data-q]").forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = "Cerrando…";
         try { await acc("cerrar_app", b.dataset.q); status(`${b.dataset.q} cerrada`); setTimeout(apps, 1200); } catch (e) { status(e.message, true); b.disabled = false; b.textContent = "Cerrar"; } });
-    } catch (e) { $("#mcApps").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    } catch (e) { $("#mcApps").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
   };
   const espacio = async () => {
     $("#macEsp").innerHTML = `<p class="muted">Midiendo… (puede tardar un poco)</p>`;
@@ -161,7 +160,7 @@ const sistema = v => {
         b.disabled = true; b.textContent = "Liberando…";
         try { await api("/api/mac/liberar", {ruta: b.dataset.ev}); status("Liberado"); espacio(); }
         catch (e) { status("No se ha liberado: " + e.message, true); b.disabled = false; b.textContent = "Liberar"; } });
-    } catch (e) { $("#macEsp").innerHTML = `<p class="muted">${esc(e.message)}</p>`; }
+    } catch (e) { $("#macEsp").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
   };
   $("#macEspB").onclick = espacio;
   acciones(); apps();

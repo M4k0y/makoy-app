@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -14,15 +15,17 @@ from fastapi import HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
+from plataforma import es_mac, raiz_datos, solo_mac
+
 import sede
 
 ROOT = Path(__file__).resolve().parent
-CACHE = Path.home() / "Library/Caches/Makoy"
+CACHE = Path.home() / "Library/Caches/Makoy" if es_mac() else raiz_datos() / "cache"
 HISTORIAL = CACHE / "actividad_hist.json"
 ORDENES = CACHE / "actividad_ordenes.json"
 STUDIO = CACHE / "studio_activity.json"
-LOGS = Path.home() / "Library/Logs"
-ICONO = "/static/iconos/sede-180.png"
+LOGS = Path.home() / "Library/Logs" if es_mac() else raiz_datos() / "logs"
+ICONO = "/static/iconos/actividad-180.png"
 MOTORES = {"codex": "ChatGPT", "claude": "Claude", "gratis": "IAs gratuitas"}
 DURACIONES = {"codex": 900, "claude": 600, "claude-sesion": 600, "gratis": 120}
 NO_CACHE = {"Cache-Control": "no-store"}
@@ -61,6 +64,8 @@ def _segundos(valor):
 
 
 def _ps():
+    if not es_mac():
+        return None
     # Versiones de ps de macOS que carecen de etimes ofrecen etime.
     for campo in ("etimes", "etime"):
         try:
@@ -136,6 +141,8 @@ def _identificar(args):
 
 
 def _pid_vivo(pid):
+    if sys.platform == "win32":
+        return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -298,6 +305,7 @@ def _actividad():
 
 
 def _lanzar(body):
+    solo_mac()
     texto = body.texto.strip()
     if not texto or len(texto) > 12000 or "\x00" in texto:
         raise HTTPException(422, "Escribe una orden válida de hasta 12.000 caracteres")
@@ -360,8 +368,8 @@ def register(app):
         return JSONResponse({
             "id": "/actividad", "name": "Actividad · Makoy Corp", "short_name": "Actividad",
             "start_url": "/actividad", "scope": "/", "display": "standalone",
-            "background_color": "#090909", "theme_color": "#090909",
-            "icons": [{"src": ICONO, "sizes": "180x180", "type": "image/png"}],
+            "background_color": "#0b0b0c", "theme_color": "#0b0b0c",
+            "icons": [{"src": f"/static/iconos/actividad-{n}.png", "sizes": f"{n}x{n}", "type": "image/png"} for n in (180, 512)],
         }, media_type="application/manifest+json", headers=NO_CACHE)
 
     @app.get(ICONO, include_in_schema=False)

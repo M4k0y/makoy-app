@@ -13,8 +13,11 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from plataforma import es_mac, solo_mac
+from paquete_audio import cargar_audio, ffmpeg_disponible, python_audio
+
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -277,12 +280,22 @@ async def _guard_request(request: Request, call_next):
         return await apps_sueltas.admin_access(request, key, _https(request))
     if path == "/":
         return RedirectResponse("/entrar")
-    return HTMLResponse("""<meta name="viewport" content="width=device-width"><body style="font:17px -apple-system;padding:40px;max-width:420px">
-      <style>body{background:#000;color:#fff}</style><h1>Makoy</h1><p>No te reconozco en este dispositivo. Vuelve a abrir el enlace que te pasó Álvaro (el de unirse a Lylium o tu QR) y, desde esa página, añádela a la pantalla de inicio.</p>""", 401)
+    return HTMLResponse("""<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+      <meta name="theme-color" content="#0b0b0c"><title>Makoy</title>
+      <style>html{background:#0b0b0c;color:#f2f1ee;font:16px/1.55 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+      body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(900px 380px at 50% -160px,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
+      main{max-width:400px;padding:30px 26px;border-radius:22px;background:#141416;border:1px solid rgba(255,255,255,.07);box-shadow:0 30px 70px -30px #000}
+      .logo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font:800 20px -apple-system,system-ui;color:var(--accent-ink,#111114);background:var(--accent);margin-bottom:18px}
+      h1{margin:0 0 8px;font:700 26px/1.1 -apple-system,"SF Pro Display",system-ui;letter-spacing:-.03em}p{margin:0 0 10px;color:#a3a2a0}b{color:#f2f1ee;font-weight:600}</style>
+      <main><div class="logo">M</div><h1>No te reconozco</h1>
+      <p>Este dispositivo aún no tiene acceso a <b>Makoy</b>.</p>
+      <p>Vuelve a abrir el enlace o el QR que te pasó Álvaro y, desde esa página, añádela a la pantalla de inicio.</p></main></html>""", 401)
 
 
 def tailscale_ip():
     """IP de Tailscale (rango 100.64.0.0/10) si está conectado; sirve para entrar desde fuera de casa."""
+    if not es_mac():
+        return None
     r = subprocess.run(["ifconfig"], capture_output=True, text=True)
     for m in re.finditer(r"inet (100\.(\d+)\.\d+\.\d+)", r.stdout):
         if 64 <= int(m.group(2)) <= 127:
@@ -305,7 +318,8 @@ MOBILE_APPS = {
 
 
 def tailscale_dns_name():
-    for cli in dict.fromkeys((shutil.which("tailscale"), "/Applications/Tailscale.app/Contents/MacOS/Tailscale")):
+    mac_cli = "/Applications/Tailscale.app/Contents/MacOS/Tailscale" if es_mac() else None
+    for cli in dict.fromkeys((shutil.which("tailscale"), mac_cli)):
         if not cli:
             continue
         try:
@@ -354,7 +368,7 @@ body{{color-scheme:light dark;font:1rem system-ui;max-width:36rem;margin:3rem au
 <script defer src="/enlaces.js"></script></html>""", headers={"Cache-Control": "no-store"})
 
 
-PUBLIC_URL = "https://alvaros-macbook-air.tail2c835f.ts.net"
+PUBLIC_URL = __import__("perfil_app").get("url_publica") or ""  # tu dirección pública (perfil.json)
 
 
 def public_ok():
@@ -379,6 +393,8 @@ _pub = {}
 
 
 def lan_ip():
+    if not es_mac():
+        return None
     for iface in ("en0", "en1"):
         r = subprocess.run(["ipconfig", "getifaddr", iface], capture_output=True, text=True)
         if r.stdout.strip():
@@ -397,6 +413,7 @@ def nube_info():
 def nube_liberar():
     if cur()["role"] != "admin":
         raise HTTPException(403)
+    solo_mac()
     freed = nube.evict_idle(force=True)
     return {"freed": freed, **nube.usage()}
 
@@ -438,6 +455,7 @@ def set_step(job, step, progress=None, msg=None):
 
 
 def download(job):
+    ffmpeg_disponible()
     set_step(job, "download", 0, "Descargando audio…")
     tmp = LIBRARY / ".tmp" / job["id"]
     tmp.mkdir(parents=True, exist_ok=True)
@@ -502,7 +520,7 @@ def run_demucs(job, wav: Path, mode: dict):
     out = folder / ".demucs"
 
     def attempt(device):
-        cmd = [sys.executable, "-m", "demucs", "-n", mode["model"], "-d", device,
+        cmd = [python_audio("demucs"), "-m", "demucs", "-n", mode["model"], "-d", device,
                "--filename", "{stem}.{ext}", "-o", str(out), *mode["args"], str(wav)]
         env = os.environ | {"PYTORCH_ENABLE_MPS_FALLBACK": "1"}
         p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
@@ -560,7 +578,7 @@ def process(job):
         msg = re.sub(r"\x1b\[[0-9;]*m", "", msg).replace("ERROR: ", "")
         if "Private video" in msg:
             msg = "Ese vídeo es privado: no se puede descargar."
-        job["error"] = msg
+        job["error"] = getattr(e, "detail", msg)
     finally:
         shutil.rmtree(LIBRARY / ".tmp" / job["id"], ignore_errors=True)
     job["elapsed"] = round(time.time() - t0, 1)
@@ -581,7 +599,7 @@ def worker():
             (job.pop("run", None) or process)(job)
         except Exception as e:  # que un fallo no deje muerta la cola
             traceback.print_exc()
-            job.update(status="error", error=str(e))
+            job.update(status="error", error=e.detail if isinstance(e, HTTPException) else str(e))
 
 
 threading.Thread(target=worker, daemon=True).start()
@@ -706,6 +724,7 @@ def reveal(folder: str):
     p = (LIBRARY / folder).resolve()
     if not p.is_relative_to(LIBRARY.resolve()) or not p.exists():
         raise HTTPException(404, "No existe")
+    solo_mac()
     subprocess.run(["open", "-a", "Finder", str(p)])
     return {"ok": True}
 
@@ -753,22 +772,22 @@ def compare_job(job):
         job.update(status="done", folder=folder.name, step="done", progress=1, message="Listo")
     except Exception as e:
         traceback.print_exc()
-        job.update(status="error", error=str(e))
+        job.update(status="error", error=e.detail if isinstance(e, HTTPException) else str(e))
     job["elapsed"] = round(time.time() - t0, 1)
 
 
 def master_job(job):
-    import matchering as mg
     folder = COMPARE / job["folder"]
     rep = json.loads((folder / "report.json").read_text())
     try:
+        mg = cargar_audio("matchering")
         set_step(job, "master", None, "Masterizando con la referencia…")
         out = folder / f"Master - {job['name']}.wav"
         mg.log(lambda *a: None)
         mg.process(target=str(LIBRARY / rep["mine"]["path"]), reference=str(LIBRARY / rep["ref"]["path"]),
                    results=[mg.pcm24(str(out))])
         # Matchering limita a pico de muestra; dejamos el true peak a -1 dBTP para streaming
-        import soundfile as sf
+        sf = cargar_audio("soundfile")
         from mixcheck import advise, measure, true_peak
         data, sr = sf.read(str(out), dtype="float32")
         tp = true_peak(data)
@@ -782,7 +801,7 @@ def master_job(job):
         job.update(status="done", step="done", progress=1, message="Máster listo")
     except Exception as e:
         traceback.print_exc()
-        job.update(status="error", error=f"Matchering falló: {e}")
+        job.update(status="error", error=e.detail if isinstance(e, HTTPException) else f"Matchering falló: {e}")
 
 
 def new_job(kind, **extra):
@@ -879,6 +898,7 @@ import familia
 familia.register(app)
 import sede
 sede.register(app, lan_ip, tailscale_ip)
+__import__("perfil_app").register(app)
 import apps_sueltas
 apps_sueltas.register(app)
 import caja
@@ -1065,8 +1085,8 @@ def list_midis():
 def tomidi_job(job):
     src = LIBRARY / job["path"]
     try:
-        from basic_pitch import ICASSP_2022_MODEL_PATH
-        from basic_pitch.inference import predict
+        ICASSP_2022_MODEL_PATH = cargar_audio("basic_pitch").ICASSP_2022_MODEL_PATH
+        predict = cargar_audio("basic_pitch.inference").predict
         set_step(job, "tomidi", None, "Transcribiendo a MIDI…")
         stem = src.stem
         lo, hi = (30, 400) if stem in ("bass",) else (60, 2000) if stem in ("vocals",) else (None, None)
@@ -1122,6 +1142,13 @@ def to_midi(body: ToMidiIn):
     return new_job("tomidi", run=tomidi_job, path=body.path, bpm=body.bpm, name=p.stem)
 
 
+@app.get("/yo.js", include_in_schema=False)
+def yo_js():
+    """Perfil de quien usa Makoy (nombre, ciudad, compañeros) para el navegador; vive en ~/Documents/Makoy/perfil.json."""
+    import perfil_app
+    return Response(perfil_app.js(), media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/makoy.css", include_in_schema=False)
 def makoy_css(request: Request):
     cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"
@@ -1132,7 +1159,7 @@ def makoy_css(request: Request):
 def static_js(name: str, request: Request):
     if name == "biz" and request.state.user["role"] != "admin":
         raise HTTPException(403)
-    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "app_links", "enlaces", "eco"):
+    if name not in ("mix", "compose", "nav", "music", "content", "home", "biz", "recipes", "estudio", "archivos", "tools", "lylium", "social", "escucha", "player", "jam", "sw", "notif", "ia", "extras", "perfil", "menu", "mapa", "consigna", "familia", "ui_comun", "enlaces", "eco"):
         raise HTTPException(404)
     # con ?v=<versión> el móvil lo guarda un año (la versión cambia sola cuando cambia el archivo)
     cc = "public, max-age=31536000, immutable" if request.query_params.get("v") else "no-cache"
@@ -1167,14 +1194,19 @@ def icon():
 
 @app.get("/ruta")
 def ruta_cv():
+    if not (ROOT / "ruta-cv-cangas.html").exists():  # página personal: no va en la versión pública
+        raise HTTPException(404, "No hay ruta de CV en esta instalación")
     return FileResponse(ROOT / "ruta-cv-cangas.html", media_type="text/html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/")
-def index():
+def index(request: Request):
+    if not __import__("perfil_app").existe() and (getattr(request.state, "user", None) or {}).get("role") == "admin":
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse("/bienvenida", status_code=303)  # primera vez: que cada persona ponga su perfil
     # cada script lleva como versión su fecha de modificación: si no cambia, el móvil no lo vuelve a pedir
     from fastapi.responses import HTMLResponse
-    html = (ROOT / "index.html").read_text()
+    html = (ROOT / "index.html").read_text(encoding="utf-8")
     html = re.sub(r'src="/(\w+)\.js\?v=[^"]*"', lambda m: f'src="/{m.group(1)}.js?v={int((ROOT / (m.group(1) + ".js")).stat().st_mtime)}"', html)
     return HTMLResponse(re.sub(r'href="/makoy\.css\?v=[^"]*"', f'href="/makoy.css?v={int((ROOT / "makoy.css").stat().st_mtime)}"', html), headers={"Cache-Control": "no-cache"})
 

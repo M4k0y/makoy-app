@@ -34,6 +34,9 @@ import time
 import uuid
 from pathlib import Path
 
+from plataforma import es_mac, solo_mac_api
+from perfil_app import get as perfil_get
+
 HOME = Path.home()
 REGISTRO = HOME / "Documents" / "Makoy" / "instalador.json"
 ESPERA = HOME / "Documents" / "Makoy" / "instalador_espera.json"  # los que esperan contraseña (sin las contraseñas)
@@ -81,10 +84,11 @@ _lock = threading.Lock()
 
 
 def _cfg():
+    disco = Path(perfil_get("disco_externo"))
     try:
-        return json.loads(Path("/Volumes/EXT/Sistema/Scripts/config.json").read_text())
+        return {"ext": str(disco), **json.loads((disco / "Sistema/Scripts/config.json").read_text(encoding="utf-8"))}
     except (OSError, ValueError):
-        return {"ext": "/Volumes/EXT"}
+        return {"ext": str(disco)}
 
 
 def destinos():
@@ -1070,7 +1074,7 @@ def _vigilar():
 
 
 def register(app):
-    from fastapi import HTTPException, Request
+    from fastapi import Depends, HTTPException, Request
     from fastapi.responses import FileResponse
     from pydantic import BaseModel
 
@@ -1086,11 +1090,12 @@ def register(app):
     class IdIn(BaseModel):
         id: str
 
-    _cargar_espera()
-    _cargar_pend()
-    _limpiar_tmp()
-    arrancar_cola()
-    threading.Thread(target=_vigilar, daemon=True, name="instalador").start()
+    if es_mac():
+        _cargar_espera()
+        _cargar_pend()
+        _limpiar_tmp()
+        arrancar_cola()
+        threading.Thread(target=_vigilar, daemon=True, name="instalador").start()
 
     @app.get("/app/instalador", include_in_schema=False)
     def pagina(request: Request):
@@ -1102,7 +1107,7 @@ def register(app):
         _admin(request)
         return FileResponse(ROOT / "instalador.js", media_type="text/javascript", headers={"Cache-Control": "private, no-cache"})
 
-    @app.get("/api/instalador")
+    @app.get("/api/instalador", dependencies=[Depends(solo_mac_api)])
     def estado(request: Request):
         _admin(request)
         d = destinos()
@@ -1112,7 +1117,7 @@ def register(app):
         return {"en_curso": ESTADO["en_curso"], "progreso": ESTADO.get("progreso"), "pendientes": [{k: v for k, v in x.items() if k != "ruta"} for x in PEND], "cola": cola, "esperan": esperan, "claves_recordadas": len(CLAVES_BUENAS),
                 "historial": historial()[:30], "carpeta": str(d["instalar"]), "ext": d["ext"].is_dir(), "siete": bool(SIETE)}
 
-    @app.post("/api/instalador/clave")
+    @app.post("/api/instalador/clave", dependencies=[Depends(solo_mac_api)])
     def clave(body: ClaveIn, request: Request):
         _admin(request)
         c = body.clave.strip("\r\n")
@@ -1123,7 +1128,7 @@ def register(app):
             raise HTTPException(404, "Ya no hay archivos esperando esa contraseña")
         return {"probando": n}
 
-    @app.post("/api/instalador/quitar")
+    @app.post("/api/instalador/quitar", dependencies=[Depends(solo_mac_api)])
     def quitar_ruta(body: IdIn, request: Request):
         _admin(request)
         if not quitar(body.id):
@@ -1135,7 +1140,7 @@ def register(app):
         nombre: str
         accion: str = "abrir"
 
-    @app.post("/api/instalador/extra")
+    @app.post("/api/instalador/extra", dependencies=[Depends(solo_mac_api)])
     def extra(body: ExtraIn, request: Request):
         """Abre un archivo extra de una tarjeta, o lo enseña seleccionado en el Finder para arrastrarlo."""
         _admin(request)
@@ -1148,7 +1153,7 @@ def register(app):
         _run(["open", "-R", str(ruta)] if body.accion == "finder" else ["open", str(ruta)], timeout=30)
         return {"ok": True}
 
-    @app.post("/api/instalador/pendiente/{accion}")
+    @app.post("/api/instalador/pendiente/{accion}", dependencies=[Depends(solo_mac_api)])
     def pendiente(accion: str, body: IdIn, request: Request):
         _admin(request)
         x = next((y for y in PEND if y["id"] == body.id), None)
@@ -1168,21 +1173,21 @@ def register(app):
             raise HTTPException(404)
         return {"ok": True}
 
-    @app.post("/api/instalador/olvidar")
+    @app.post("/api/instalador/olvidar", dependencies=[Depends(solo_mac_api)])
     def olvidar(request: Request):
         _admin(request)
         with _cola_lock:
             CLAVES_BUENAS.clear()
         return {"ok": True}
 
-    @app.post("/api/instalador/ruta")
+    @app.post("/api/instalador/ruta", dependencies=[Depends(solo_mac_api)])
     def por_ruta(body: RutaIn, request: Request):
         _admin(request)
         if not Path(os.path.expanduser(body.ruta)).exists():
             raise HTTPException(400, f"No existe: {body.ruta}")
         return encolar(body.ruta, mover=False)
 
-    @app.post("/api/instalador/subir")
+    @app.post("/api/instalador/subir", dependencies=[Depends(solo_mac_api)])
     async def subir(request: Request, nombre: str):
         """Soltar un archivo en la página: se guarda en el EXT y se instala."""
         _admin(request)
@@ -1211,6 +1216,8 @@ def register(app):
 
 
 if __name__ == "__main__":
+    if not es_mac():
+        sys.exit("Solo en Mac")
     if len(sys.argv) < 2:
         print("Uso: python instalador.py <archivo o carpeta> [...]")
         sys.exit(2)

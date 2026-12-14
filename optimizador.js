@@ -19,16 +19,18 @@ function aviso(texto, error = false) {
 
 function pintar(d) {
   const g = d.diagnostico;
-  const carga = g.nucleos ? Math.round((g.carga / g.nucleos) * 100) : null;
+  const carga = g.nucleos && g.carga != null ? Math.round((g.carga / g.nucleos) * 100) : null;
+  const used = disk => disk?.total ? 100 * disk.usado / disk.total : null;
   const stats = [
-    ["Carga de CPU", carga == null ? "—" : carga + " %", carga > 60],
+    ["Carga de CPU", carga == null ? "—" : carga + " %", carga > 60, carga],
     ["Swap usado", g.swap_mb == null ? "—" : gb(g.swap_mb * 1e6), g.swap_mb > 1000],
-    ["Memoria libre", (g.memoria_libre_pct ?? "—") + " %", g.memoria_libre_pct < 25],
+    ["Memoria libre", g.memoria_libre_pct == null ? "—" : g.memoria_libre_pct + " %", g.memoria_libre_pct != null && g.memoria_libre_pct < 25, g.memoria_libre_pct],
     ["Temperatura", g.termico === "normal" ? "Normal" : "Limitando", g.termico !== "normal"],
-    ["Libre en el Mac", g.disco ? gb(g.disco.libre) : "—", g.disco && g.disco.libre < 30e9],
-    ["Libre en EXT", g.ext ? gb(g.ext.libre) : "No conectado", !g.ext],
+    ["Libre en el Mac", g.disco ? gb(g.disco.libre) : "—", g.disco && g.disco.libre < 30e9, used(g.disco)],
+    ["Libre en EXT", g.ext ? gb(g.ext.libre) : "No conectado", !g.ext, used(g.ext)],
   ];
-  $("stats").innerHTML = stats.map(([t, v, mal]) => `<div class="stat${mal ? " mal" : ""}"><span class="muted">${t}</span><b>${esc(v)}</b></div>`).join("");
+  $("stats").innerHTML = stats.map(([t, v, mal, pct]) => `<div class="mk-stat stat${mal ? " mal" : ""}">
+    <span>${t}</span><b>${esc(v)}</b>${pct == null ? "" : `<progress max="100" value="${Math.max(0, Math.min(100, pct))}" aria-label="${t.startsWith("Libre") ? "Espacio usado" : t}"></progress>`}</div>`).join("");
   $("procs").innerHTML = g.top.slice(0, 6).map((p) =>
     `<tr><td>${esc(p.nombre)}</td><td class="n">${p.cpu.toFixed(0)} % CPU</td><td class="n">${gb(p.ram)}</td></tr>`).join("");
   $("ram").innerHTML = (g.apps || []).slice(0, 8).map((a) =>
@@ -42,13 +44,13 @@ function pintar(d) {
     let derecha;
     if (a.manual) derecha = "";
     else if (a.tarea && !a.tarea.fin) derecha = `<span class="muted">${esc(a.tarea.fase)}</span>`;
-    else derecha = a.aplicada ? `<button data-deshacer="${esc(a.id)}">Deshacer</button>` : `<button data-aplicar="${esc(a.id)}">Aplicar</button>`;
-    const tags = (a.aplicada ? '<span class="tag ok">Aplicado</span>' : "") + (a.recomendado && !a.aplicada ? '<span class="tag">Recomendado</span>' : "") +
-      (a.tam ? `<span class="tag">${gb(a.tam)}</span>` : "");
+    else derecha = a.aplicada ? `<button class="ghost" data-deshacer="${esc(a.id)}">Deshacer</button>` : `<button class="ghost" data-aplicar="${esc(a.id)}">Aplicar</button>`;
+    const tags = (a.aplicada ? '<span class="mk-chip tag ok">Aplicado</span>' : "") + (a.recomendado && !a.aplicada ? '<span class="mk-chip tag">Recomendado</span>' : "") +
+      (a.tam ? `<span class="mk-chip tag">${gb(a.tam)}</span>` : "");
     const extra = a.manual ? `<br><code>${esc(a.comando)}</code><p>Para deshacer: ${esc(a.deshacer_cmd)}</p>` : "";
     const err = a.tarea && a.tarea.error ? `<p class="error">${esc(a.tarea.error)}</p>` : "";
     return `<div class="acc"><div class="grow"><b>${esc(a.titulo)}</b>${tags}<p>${esc(a.detalle)}</p>${extra}${err}</div>${derecha}</div>`;
-  }).join("") + "</div>").join("");
+  }).join("") + "</div>").join("") || '<p class="mk-empty">No hay ajustes disponibles. Revisa el diagnóstico para consultar el estado del Mac.</p>';
   $("registro").textContent = d.registro.join("\n") || "Sin cambios todavía.";
 }
 
@@ -86,21 +88,40 @@ async function accion(path, body, texto) {
 
 document.addEventListener("click", (ev) => {
   const b = ev.target.closest("button");
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || ocupado) return;
   if (b.id === "limpio") {
+    if (!limpioActivo && !confirm("¿Activar Modo limpio? Se cerrarán las apps indicadas. Guarda antes los cambios.")) return;
     accion("/api/optimizador/limpio", { activar: !limpioActivo, cerrar_ia: $("cerrar-ia").checked, limpiar: $("limpiar").checked },
       limpioActivo ? "Reabriendo tus apps…" : "Cerrando todo… (si una app pregunta por cambios sin guardar, contéstale)").then(cargarLimpio);
   } else if (b.id === "esenciales") {
     accion("/api/optimizador/esenciales", {}, "Abriendo la isla, la barra y los servicios…").then(cargarLimpio);
   } else if (b.id === "solo-limpiar") {
+    if (!confirm("¿Limpiar y ordenar los archivos? Los restos de descargas y duplicados irán a la Papelera.")) return;
     accion("/api/optimizador/limpieza", {}, "Limpiando y ordenando en segundo plano…").then(cargarLimpio);
-  } else if (b.id === "todo") accion("/api/optimizador/todo", {}, "Aplicando todo lo recomendado…");
-  else if (b.dataset.aplicar) accion("/api/optimizador/aplicar", { id: b.dataset.aplicar }, "Aplicando…");
-  else if (b.dataset.deshacer) accion("/api/optimizador/deshacer", { id: b.dataset.deshacer }, "Deshaciendo…");
-  else if (b.dataset.soltar) accion("/api/optimizador/soltar", { pid: Number(b.dataset.soltar) }, "Soltando…");
+  } else if (b.id === "todo" && confirm("¿Aplicar todos los ajustes recomendados?")) accion("/api/optimizador/todo", {}, "Aplicando todo lo recomendado…");
+  else if (b.dataset.aplicar && confirm("¿Aplicar este ajuste?")) accion("/api/optimizador/aplicar", { id: b.dataset.aplicar }, "Aplicando…");
+  else if (b.dataset.deshacer && confirm("¿Deshacer este ajuste?")) accion("/api/optimizador/deshacer", { id: b.dataset.deshacer }, "Deshaciendo…");
+  else if (b.dataset.soltar && confirm("¿Reanudar este proceso?")) accion("/api/optimizador/soltar", { pid: Number(b.dataset.soltar) }, "Soltando…");
 });
 
 $("cerrar-ia").addEventListener("change", cargarLimpio);
 cargar();
 cargarLimpio();
 setInterval(() => { if (document.visibilityState === "visible") { cargar(); cargarLimpio(); } }, 8000);
+
+document.addEventListener("DOMContentLoaded", () => {
+  const enlaces = [...document.querySelectorAll(".marco-nav a")];
+  function marcarSeccion() {
+    const destino = enlaces.find(enlace => enlace.hash === location.hash) || enlaces[0];
+    for (const enlace of enlaces) {
+      if (enlace === destino) enlace.setAttribute("aria-current", "location");
+      else enlace.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("hashchange", marcarSeccion);
+  marcarSeccion();
+  window.MakoyEco?.add([
+    ...enlaces.map(enlace => ({t: enlace.textContent.trim(), g: "Optimizador", href: enlace.href})),
+    {t: "Aplicar recomendaciones", run() { $("todo").click(); }},
+  ]);
+});

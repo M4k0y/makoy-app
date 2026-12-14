@@ -295,24 +295,9 @@ final class Isla: ObservableObject {
     }
 
     @Published var cancion: Cancion? { didSet {
-        if let u = cancion?.portada, u != oldValue?.portada { colorDe(u) }
-        if cancion?.sonando != oldValue?.sonando { ajustarEspectro(); let c: Color = cancion?.sonando == true ? colorPortada : .white; if Tema.shared.c != c { Tema.shared.c = c } }  // el tap solo vive mientras suena
+        if cancion?.sonando != oldValue?.sonando { ajustarEspectro() }
     } }
-    @Published var colorPortada: Color = .green
-    func colorDe(_ u: String) {  // color medio de la portada, más vivo para que se vea sobre negro
-        guard let url = URL(string: u) else { return }
-        URLSession.shared.dataTask(with: url) { d, _, _ in
-            guard let d = d, let img = NSImage(data: d), let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return }
-            var px = [UInt8](repeating: 0, count: 4)
-            let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            ctx?.interpolationQuality = .medium; ctx?.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-            let ns = NSColor(red: CGFloat(px[0]) / 255, green: CGFloat(px[1]) / 255, blue: CGFloat(px[2]) / 255, alpha: 1)
-            var h: CGFloat = 0, sat: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-            ns.getHue(&h, saturation: &sat, brightness: &b, alpha: &a)
-            let c = Color(hue: Double(h), saturation: Double(min(1, sat * 1.4 + 0.15)), brightness: Double(max(0.75, b)))
-            DispatchQueue.main.async { withAnimation(.easeInOut(duration: 0.6)) { self.colorPortada = c; if self.cancion?.sonando == true { Tema.shared.c = c } } }
-        }.resume()
-    }
+    let colorPortada = MakoyAppearance.orange
     @Published var aviso: Aviso?
     @Published var historial: [Aviso] = []
     @Published var panel = false { didSet { if panel != oldValue { ajustarEspectro() } } }
@@ -526,7 +511,7 @@ func bateria() -> (Int, Bool) {
     return (d[kIOPSCurrentCapacityKey] as? Int ?? 100, (d[kIOPSPowerSourceStateKey] as? String) == kIOPSACPowerValue)
 }
 
-final class Tema: ObservableObject { static let shared = Tema(); var c: Color = .white { willSet { if newValue != c { objectWillChange.send() } } } }  // acento = color de la portada sonando
+final class Tema: ObservableObject { static let shared = Tema(); let c = MakoyAppearance.orange }
 
 struct EcualizadorGrande: View {  // 16 barras con el audio real; aparece en la isla grande
     let activo: Bool; var color: Color
@@ -610,7 +595,7 @@ struct Vista: View {
     var body: some View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                Forma(r: modo >= 2 ? 24 : 9).fill(Color.black)
+                Forma(r: modo >= 2 ? 20 : 9).fill(MakoyAppearance.graphite)
                     .shadow(color: .black.opacity(modo >= 2 ? 0.45 : 0), radius: 12, y: 4)
                 Group {
                     if modo == 1 { compacta.transition(.opacity) }
@@ -625,7 +610,7 @@ struct Vista: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(muelle, value: modo)
         .animation(muelle, value: tam)
-        .foregroundColor(.white)
+        .foregroundColor(MakoyAppearance.warmWhite)
         .font(.system(size: 12, design: .rounded))
     }
 
@@ -667,7 +652,7 @@ struct Vista: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 Image(systemName: a.icono).font(.system(size: 17, weight: .semibold))
-                    .foregroundColor(a.icono.contains("exclamation") || a.icono.contains("xmark") || a.icono.contains("record") ? .red : a.icono.contains("checkmark") ? .green : .orange)
+                    .foregroundColor(a.icono.contains("exclamation") || a.icono.contains("xmark") || a.icono.contains("record") ? .red : a.icono.contains("checkmark") ? .green : MakoyAppearance.orange)
                     .frame(width: 34, height: 34).background(Circle().fill(Color.white.opacity(0.1)))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(a.titulo).font(.system(size: 13, weight: .bold, design: .rounded))
@@ -702,7 +687,7 @@ struct Vista: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
                         Text("FL STUDIO").font(.system(size: 9, weight: .bold, design: .rounded)).foregroundColor(Tema.shared.c).opacity(0.6)
-                        Text(p.nombre).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(.orange).lineLimit(1)
+                        Text(p.nombre).font(.system(size: 12, weight: .bold, design: .rounded)).foregroundColor(MakoyAppearance.orange).lineLimit(1)
                         Spacer()
                         if isla.presets.count > 1 {
                             Button { withAnimation(muelle) { isla.siguientePreset() } } label: {
@@ -714,7 +699,7 @@ struct Vista: View {
                     if !p.pasos.isEmpty {
                         let n = p.pasos[min(isla.paso, p.pasos.count - 1)]
                         HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: n.i).font(.system(size: 16, weight: .semibold)).foregroundColor(Tema.shared.c == .white ? .orange : Tema.shared.c).frame(width: 22)
+                            Image(systemName: n.i).font(.system(size: 16, weight: .semibold)).foregroundColor(Tema.shared.c).frame(width: 22)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("PASO \(isla.paso + 1) DE \(p.pasos.count) · \(n.t)").font(.system(size: 11.5, weight: .bold, design: .rounded)).lineLimit(1)
                                 Text(n.x).font(.system(size: 11.5, design: .rounded)).foregroundColor(.white.opacity(0.75)).lineLimit(4).fixedSize(horizontal: false, vertical: true)
@@ -731,7 +716,7 @@ struct Vista: View {
                     } else {
                     ForEach(p.notas) { n in
                         HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: n.i).font(.system(size: 11, weight: .semibold)).foregroundColor(.orange).frame(width: 16)
+                            Image(systemName: n.i).font(.system(size: 11, weight: .semibold)).foregroundColor(MakoyAppearance.orange).frame(width: 16)
                             let label = Text(n.t).font(.system(size: 11.5, weight: .bold, design: .rounded))
                             let detail = Text(n.x).font(.system(size: 11.5, design: .rounded)).foregroundColor(.white.opacity(0.7))
                             Text("\(label)  \(detail)")
@@ -759,10 +744,10 @@ struct Vista: View {
             // apps del panel: al pasar el ratón por una, debajo salen sus acciones (clic = abrirla)
             HStack(spacing: 4) {
                 Pastilla(icono: "/Applications/Spotify.app", texto: "Spotify", color: .green, activa: isla.foco == "spotify", hover: { isla.foco = "spotify" }) { ejecutar("app", "com.spotify.client") }
-                Pastilla(icono: "/Applications/FL Studio 2026.app", texto: "FL Studio", color: .orange, activa: isla.foco == "fl", hover: { isla.foco = "fl" }) { ejecutar("app", flID) }
+                Pastilla(icono: "/Applications/FL Studio 2026.app", texto: "FL Studio", color: MakoyAppearance.orange, activa: isla.foco == "fl", hover: { isla.foco = "fl" }) { ejecutar("app", flID) }
                 Pastilla(icono: "/Volumes/EXT/Bandeja", texto: "Bandeja", activa: isla.foco == "bandeja", hover: { isla.foco = "bandeja"; isla.leerBandeja() }) { ejecutar("abrir", "/Volumes/EXT/Bandeja") }
-                Pastilla(icono: "/Applications/Claude.app", texto: "Claude", color: .orange, activa: isla.foco == "claude", hover: { isla.foco = "claude" }) { ejecutar("app", "com.anthropic.claudefordesktop") }
-                Pastilla(icono: "~/Applications/Makoy.app", texto: "Makoy", activa: isla.foco == "makoy", hover: { isla.foco = "makoy" }) { ejecutar("abrir", home.appendingPathComponent("Applications/Makoy.app").path) }
+                Pastilla(icono: "/Applications/Claude.app", texto: "Claude", color: MakoyAppearance.orange, activa: isla.foco == "claude", hover: { isla.foco = "claude" }) { ejecutar("app", "com.anthropic.claudefordesktop") }
+                Pastilla(icono: NSHomeDirectory() + "/Applications/Makoy.app", texto: "Makoy", activa: isla.foco == "makoy", hover: { isla.foco = "makoy" }) { ejecutar("abrir", home.appendingPathComponent("Applications/Makoy.app").path) }
                 Pastilla(icono: "/Volumes/EXT", texto: "EXT", activa: isla.foco == "ext", hover: { isla.foco = "ext"; isla.leerEXT() }) { ejecutar("abrir", "/Volumes/EXT") }
                 Pastilla(icono: "gamecontroller.fill", texto: isla.modo == "juego" ? "Juego ON" : "M. juego", color: isla.modo == "juego" ? .green : .white, activa: isla.modo == "juego") { ponerModo("juego"); isla.modo = isla.modo == "juego" ? "normal" : "juego" }
                 Pastilla(icono: "music.mic", texto: isla.modo == "musica" ? "Música ON" : "M. música", color: isla.modo == "musica" ? .green : .white, activa: isla.modo == "musica") { ponerModo("musica"); isla.modo = isla.modo == "musica" ? "normal" : "musica" }
@@ -898,7 +883,7 @@ struct Vista: View {
                 Text("Ecosistema").fontWeight(.semibold)
                 Spacer()
                 Button("Abrir actividad") { NSWorkspace.shared.open(MakoyLocal.base.appendingPathComponent("actividad")) }
-                    .buttonStyle(.plain).foregroundStyle(.cyan)
+                    .buttonStyle(.plain).foregroundStyle(MakoyAppearance.orange)
             }
             if let state = isla.ecosistema, state["deteccion_disponible"] as? Bool != false {
                 if medibles.count > 1 {
@@ -934,7 +919,7 @@ struct Vista: View {
                 Spacer()
                 Text("\(progress) % · ~\(remaining)").monospacedDigit()
             }
-            ProgressView(value: Double(min(100, max(0, progress))), total: 100).tint(.cyan)
+            ProgressView(value: Double(min(100, max(0, progress))), total: 100).tint(MakoyAppearance.orange)
         }
     }
 
@@ -944,6 +929,9 @@ struct Vista: View {
 }
 
 // ---------------- lateral: tus Accesos al llevar el ratón al borde derecho ----------------
+let lateralActivo = true
+// Apps del ecosistema que ya se abren desde dentro de Makoy: no salen sueltas en la barra
+let appsDentroDeMakoy: Set<String> = ["Sede", "Arena", "Boveda", "Bóveda", "Caja", "Clientes", "Optimizador", "Instalador", "Actividad", "Chat", "Demos"]
 let accesosDir = URL(fileURLWithPath: "/Volumes/EXT/★ Accesos")
 let tipoArrastreAcceso = "local.makoy.island.access"
 struct Acceso: Identifiable, Equatable {
@@ -967,6 +955,7 @@ func leerAccesos(en carpeta: URL) -> [Acceso] {
         var dir: ObjCBool = false
         // Solo apps y carpetas, incluidos los accesos por enlace simbólico.
         guard fm.fileExists(atPath: r, isDirectory: &dir), dir.boolValue else { return nil }
+        if r.hasSuffix(".app"), appsDentroDeMakoy.contains(URL(fileURLWithPath: r).deletingPathExtension().lastPathComponent) { return nil }
         let esJuego = r.hasPrefix(juegosDir.path + "/") && r.hasSuffix(".app")
         return Acceso(id: enlace.lastPathComponent, nombre: nombreBonito(enlace.lastPathComponent),
                       ruta: r, juego: esJuego)
@@ -1086,7 +1075,7 @@ struct IconoLateral: View {
             if highlight.active {
                 Text(a.nombre).font(.system(size: 12, weight: .semibold, design: .rounded)).lineLimit(1).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Capsule().fill(Color.black.opacity(0.9)))
+                    .background(Capsule().fill(MakoyAppearance.graphite.opacity(0.9)))
                     .offset(x: -82).transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
             }
         }
@@ -1116,12 +1105,12 @@ struct VistaLateral: View {
             // el negro sigue 60 pt más allá del borde de la pantalla: el rebote del muelle nunca deja ver el fondo
             .background(alignment: .leading) {
                 UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22, style: .continuous)
-                    .fill(Color.black).frame(width: 72 + 60).shadow(color: .black.opacity(0.4), radius: 12, x: -3)
+                    .fill(MakoyAppearance.graphite).frame(width: 72 + 60).shadow(color: .black.opacity(0.4), radius: 12, x: -3)
             }
             .offset(x: l.abierto ? 0 : 90)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .foregroundColor(.white)
+        .foregroundColor(MakoyAppearance.warmWhite)
         .animation(muelle, value: l.abierto)
     }
     private func fila(_ a: Acceso) -> some View {
@@ -1236,7 +1225,7 @@ struct VistaCarpetas: View {
             .frame(width: 72, height: alto)
             .background(alignment: .trailing) {
                 UnevenRoundedRectangle(bottomTrailingRadius: 22, topTrailingRadius: 22, style: .continuous)
-                    .fill(Color.black).frame(width: 72 + 60).shadow(color: .black.opacity(0.4), radius: 12, x: 3)
+                    .fill(MakoyAppearance.graphite).frame(width: 72 + 60).shadow(color: .black.opacity(0.4), radius: 12, x: 3)
             }
             if let u = c.actual {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1264,7 +1253,7 @@ struct VistaCarpetas: View {
                     Text("Arrastra a FL o a cualquier app · doble clic abre").font(.system(size: 9, design: .rounded)).opacity(0.35).padding(.horizontal, 6)
                 }
                 .padding(10).frame(width: 290, height: max(alto, 360))
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.black.opacity(0.94))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(MakoyAppearance.graphite.opacity(0.94))
                     .shadow(color: .black.opacity(0.4), radius: 12))
                 .transition(.opacity.combined(with: .move(edge: .leading)))
             }
@@ -1272,7 +1261,7 @@ struct VistaCarpetas: View {
         }
         .offset(x: c.abierto ? 0 : -420)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .foregroundColor(.white)
+        .foregroundColor(MakoyAppearance.warmWhite)
         .animation(muelle, value: c.abierto)
     }
     var altoMax: CGFloat { (NSScreen.screens.first { $0.safeAreaInsets.top > 0 }?.visibleFrame.height ?? 800) * 0.72 }
@@ -1413,7 +1402,7 @@ final class App: NSObject, NSApplicationDelegate {
         win.orderFrontRegardless()
         let v = s.visibleFrame
         lat.setFrame(NSRect(x: f.maxX - 260, y: v.minY, width: 260, height: v.height), display: true)
-        lat.orderFrontRegardless()
+        if lateralActivo { lat.orderFrontRegardless() } else { lat.orderOut(nil) }
         izqP.setFrame(NSRect(x: f.minX, y: v.minY, width: 400, height: v.height), display: true)
         izqP.orderFrontRegardless()
     }
@@ -1447,6 +1436,7 @@ final class App: NSObject, NSApplicationDelegate {
 
     // borde derecho, a media altura: quedarse 0,25 s pegado abre el lateral; se cierra al alejarse
     func ratonLateral(_ m: NSPoint, _ f: NSRect) {
+        if !lateralActivo { lat.ignoresMouseEvents = true; return }
         if lateral.abierto {
             // margen a la izquierda para leer el nombre que sale al pasar por un icono
             if NSEvent.pressedMouseButtons == 0 &&

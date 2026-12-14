@@ -1,18 +1,2 @@
-torch==2.5.1
-torchaudio==2.5.1
-demucs
-yt-dlp
-librosa
-fastapi
-uvicorn[standard]
-python-multipart
-soundfile
-essentia
-matchering
-mido
-basic-pitch
-setuptools<81
-mlx-whisper
-segno
-pillow
-pywebpush
+-r requirements-base.txt
+-r requirements-audio.txt

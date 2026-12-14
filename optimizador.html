@@ -3,14 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0b0c">
   <title>Optimizador · Makoy Corp</title>
+  <link rel="icon" href="/static/iconos/optimizador-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/optimizador-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <style>
+    .optimizer .diag { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)) }
+    .optimizer .acc { flex-wrap: wrap }
+    .optimizer .acc .grow { flex-basis: 210px }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px }
     .stat { border: 1px solid var(--line); border-radius: 14px; padding: 14px }
     .stat b { display: block; font-size: 1.7rem; letter-spacing: -.03em }
-    .stat.mal b { color: #ffb86b }
+    .stat.mal b { color: var(--warn) }
     .procs { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: .92rem }
     .procs td { padding: 6px 4px; border-top: 1px solid var(--line) }
     .procs td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
@@ -19,51 +24,78 @@
     .acc { display: flex; gap: 14px; align-items: flex-start; padding: 14px 0; border-top: 1px solid var(--line) }
     .acc .grow { flex: 1; min-width: 0 }
     .acc p { margin: 3px 0 0; color: var(--muted); font-size: .92rem }
-    .acc code { display: inline-block; margin-top: 6px; padding: 4px 8px; background: #000; border: 1px solid var(--line); border-radius: 8px; user-select: all }
+    .acc code { display: inline-block; margin-top: 6px; padding: 4px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; user-select: all }
     .tag { font-size: .75rem; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); margin-left: 6px; color: var(--muted) }
-    .tag.ok { color: #8fe3a5; border-color: #2f5a3b }
-    .primario { background: #fff; color: #000; border-color: #fff; font-weight: 650 }
+    .tag.ok { color: var(--ok); border-color: var(--line) }
     pre { white-space: pre-wrap; font-size: .8rem; color: var(--muted); margin: 0 }
-  </style>
-  <link rel="stylesheet" href="/app/assets/marca.css">
+      @media (max-width: 760px) {
+      .optimizer .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    }
+</style>
   <script type="module" src="/app/optimizador/app.js"></script>
+  <link rel="stylesheet" href="/app/assets/apps_marco.css">
+  <link rel="stylesheet" href="/app/assets/marca.css">
+  <script defer src="/eco.js"></script>
 </head>
-<body>
-  <main>
-    <header class="masthead">
-      <div><p class="brand">Makoy Corp</p><h1>Optimizador</h1></div>
-      <button id="todo" class="primario" type="button">Aplicar todo lo recomendado</button>
-    </header>
+<body class="optimizer marco-page">
+  <div class="marco">
+    <div class="marco-apps"><nav id="app-links" aria-label="Aplicaciones de Makoy"></nav></div>
+    <aside class="marco-side" aria-label="Optimizador">
+      <div class="marco-logo"><img src="/static/iconos/optimizador-180.png" width="30" height="30" alt=""><b>Optimizador</b></div>
+      <p class="eyebrow">Secciones</p>
+      <nav class="marco-nav" aria-label="Secciones de Optimizador">
+        <a href="#diagnostico" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span>Estado</span></a>
+        <a href="#procesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 16v-4m5 4V8m5 8v-6"/></svg><span>Procesos</span></a>
+        <a href="#modo-limpio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Modo limpio</span></a>
+        <a href="#ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Ajustes</span></a>
+        <a href="#registro-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span>Registro</span></a>
+      </nav>
+      <div class="marco-shortcuts"><kbd>⌘K</kbd> Apps y acciones</div>
+    </aside>
+    <main class="marco-main">
+      <header class="marco-head">
+        <div><p class="eyebrow">Makoy Corp</p><h1>Optimizador</h1></div>
+        <button id="todo" class="primary" type="button">Aplicar recomendaciones</button>
+      </header>
     <p id="notice" role="status"></p>
     <div class="stack">
-      <section class="panel" aria-labelledby="limpio-t">
-        <div class="bar"><h2 id="limpio-t" class="grow">Modo limpio</h2><button id="limpio" class="primario" type="button">Activar</button></div>
-        <p class="muted">Deja el Mac como recién encendido: cierra todas tus apps y las de la barra de menús, pausa los servicios de fondo de Makoy y, mientras, limpia y ordena tus carpetas. Si algo tiene cambios sin guardar, la app te lo pregunta. Al salir, se vuelve a abrir todo.</p>
-        <label class="bar"><input id="limpiar" type="checkbox" checked> Limpiar y ordenar archivos: restos de descargas, informes de errores, logs viejos, cachés de vídeo, copias repetidas y carpetas vacías a la Papelera; archivos sueltos de Escritorio, Descargas, Documentos, Películas e Imágenes a carpetas por tipo</label>
-        <label class="bar"><input id="cerrar-ia" type="checkbox"> Cerrar también Claude y ChatGPT</label>
-        <div class="bar"><button id="esenciales" type="button">Abrir las esenciales</button><button id="solo-limpiar" type="button">Solo limpiar y ordenar (sin cerrar apps)</button></div>
-        <p class="muted">«Abrir las esenciales» vuelve a poner en marcha la isla, los iconos de la barra (Ice), Background Music, BetterDisplay, Tailscale, el Organizador y los servicios de Makoy.</p>
-        <p id="limpio-plan" class="muted"></p>
-      </section>
-      <section class="panel" aria-labelledby="diag-t">
+      <section class="mk-card" id="diagnostico" aria-labelledby="diag-t">
         <h2 id="diag-t">Estado del Mac</h2>
-        <div id="stats" class="stats"><p class="muted">Midiendo…</p></div>
-        <h3 class="muted" style="margin-top:18px">Lo que más CPU gasta ahora</h3>
-        <table class="procs"><tbody id="procs"></tbody></table>
-        <h3 class="muted" style="margin-top:18px">RAM por app (todas sus partes sumadas)</h3>
+        <div id="stats" class="mk-grid stats"><div class="mk-skel" role="status" aria-label="Midiendo el Mac"></div></div>
+        <a class="button ghost" href="/app/juegos">Ir a Arena</a>
+      </section>
+      <section id="procesos" class="mk-card" aria-labelledby="procesos-t">
+        <h2 id="procesos-t">Procesos</h2>
+        <div class="diag"><div><h3 class="muted" style="margin-top:18px">Lo que más CPU gasta ahora</h3>
+        <table class="procs"><tbody id="procs"></tbody></table></div>
+        <div><h3 class="muted" style="margin-top:18px">RAM por app (todas sus partes sumadas)</h3>
         <table class="procs"><tbody id="ram"></tbody></table>
+        </div></div>
         <div id="frenados"></div>
       </section>
-      <section class="panel" aria-labelledby="acc-t">
+      <div class="mk-grid marco-columns">
+      <div class="stack">
+      <section class="mk-card" id="modo-limpio" aria-labelledby="limpio-t">
+        <div class="bar"><h2 id="limpio-t" class="grow">Modo limpio</h2><button id="limpio" class="primary" type="button">Activar</button></div>
+        <p class="muted">Cierra apps y pausa servicios del Mac. Al salir, se vuelven a abrir.</p>
+        <label class="check"><input id="limpiar" type="checkbox" checked> Limpiar restos y duplicados, y ordenar las carpetas personales</label>
+        <label class="check"><input id="cerrar-ia" type="checkbox"> Cerrar también Claude y ChatGPT</label>
+        <div class="bar"><button id="esenciales" type="button">Abrir las esenciales</button><button id="solo-limpiar" type="button">Solo limpiar y ordenar (sin cerrar apps)</button></div>
+        <p id="limpio-plan" class="muted"></p>
+      </section>
+      <section class="mk-card" id="ajustes" aria-labelledby="acc-t">
         <h2 id="acc-t">Ajustes</h2>
         <p class="muted">Cada cambio guarda una copia antes y se puede deshacer. Nada se borra: lo que sale va a la Papelera.</p>
         <div id="acciones"></div>
       </section>
-      <section class="panel" aria-labelledby="reg-t">
+      </div>
+      <section id="registro-panel" class="mk-card" aria-labelledby="reg-t">
         <h2 id="reg-t">Registro</h2>
         <pre id="registro"></pre>
       </section>
+      </div>
     </div>
-  </main>
+    </main>
+  </div>
 </body>
 </html>

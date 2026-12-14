@@ -13,6 +13,8 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from plataforma import solo_mac
+
 from fastapi import File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -404,5 +406,6 @@ def register(app, FRIENDS, friends, safe_name):
         u, e = _get(req, eid)
         if u["role"] != "admin":
             raise HTTPException(403)
+        solo_mac()
         subprocess.run(["open", "-a", "Finder", str(e["_dir"])])
         return {"ok": True}

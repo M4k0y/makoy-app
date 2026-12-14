@@ -14,6 +14,9 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from plataforma import solo_mac
+from paquete_audio import cargar_audio, ffmpeg_disponible
+
 from fastapi import File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -71,6 +74,7 @@ FF = str(FF_FULL) if FF_FULL.exists() else "ffmpeg"
 
 
 def ffmpeg(args, cwd=None):
+    ffmpeg_disponible(FF)
     r = subprocess.run([FF, "-y", "-loglevel", "error", *args], capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         raise RuntimeError("ffmpeg: " + r.stderr.strip()[-500:])
@@ -352,12 +356,12 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
         return "\n".join(out), len(cues)
 
     def subs_job(job):
+        mlx_whisper = cargar_audio("mlx_whisper")
         folder = CONTENT / job["folder"]
         src = folder / job["file"]
         set_step(job, "subs", None, "Extrayendo el audio…")
         ffmpeg(["-i", str(src), "-vn", "-ac", "1", "-ar", "16000", str(folder / "_audio.wav")])
         set_step(job, "subs", None, "Transcribiendo (la primera vez descarga el modelo)…")
-        import mlx_whisper
         res = mlx_whisper.transcribe(str(folder / "_audio.wav"), path_or_hf_repo=MODELS[job["model"]],
                                      language=job.get("lang") or None, word_timestamps=True)
         (folder / "_audio.wav").unlink(missing_ok=True)
@@ -467,6 +471,7 @@ def register(app, LIBRARY, new_job, set_step, rel, safe_name):
         p = (DATA / path).resolve()
         if not p.is_relative_to(DATA.resolve()) or not p.exists():
             raise HTTPException(404)
+        solo_mac()
         subprocess.run(["open", "-R", str(p)] if p.is_file() else ["open", "-a", "Finder", str(p)])
         return {"ok": True}
 

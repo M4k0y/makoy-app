@@ -170,7 +170,7 @@ MODULES.perfil = async el => {
   el.querySelector(".form")?.insertAdjacentHTML("afterbegin", `<label class="wide chk" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="pfArt" ${p.es_artista === "1" ? "checked" : ""}>
     <span><b>Soy artista</b><br><small class="meta">Tu perfil mostrará tus temas más escuchados, oyentes y discografía.</small></span></label>`);
   el.querySelector(".form")?.insertAdjacentHTML("beforeend", `
-    <label>Ciudad<input id="pfCi" maxlength="60" value="${esc(p.ciudad || "")}" placeholder="Vigo"></label>
+    <label>Ciudad<input id="pfCi" maxlength="60" value="${esc(p.ciudad || "")}" placeholder="Tu ciudad"></label>
     <label>Géneros (separados por comas)<input id="pfGe" maxlength="120" value="${esc(p.generos || "")}" placeholder="Trap, plugg, R&B"></label>
     <label class="wide">Equipo y programas<input id="pfEq" maxlength="160" value="${esc(p.equipo || "")}" placeholder="FL Studio, Audient iD4…"></label>
     <label class="wide">Influencias<input id="pfIn" maxlength="160" value="${esc(p.influencias || "")}" placeholder="Artistas que te inspiran"></label>

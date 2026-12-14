@@ -159,7 +159,7 @@ small{display:block;color:#8e8e96;margin-top:18px;line-height:1.45;font-weight:5
   <button type="button" data-n>Continuar</button></div>
 <div class="step" data-s="1"><h1>¿Qué haces?</h1><p class="s">Elige lo que más te define. Se puede cambiar luego.</p>
   <div class="chips" data-for="rol"><button type="button">Cantante</button><button type="button">Rapero</button><button type="button">Productor</button><button type="button">Compositor</button><button type="button">Beatmaker</button><button type="button">Ingeniero de mezcla</button><button type="button">Fotógrafo / vídeo</button><button type="button">Fan del grupo</button><button type="button">Otro</button></div>
-  <label>Ciudad (opcional)</label><input name="ciudad" maxlength="40" placeholder="Vigo, Madrid…">
+  <label>Ciudad (opcional)</label><input name="ciudad" maxlength="40" placeholder="Madrid, Sevilla…">
   <label class="chk"><input type="checkbox" name="solicita" value="1"><span>Soy artista y quiero perfil de artista (Álvaro lo revisa)</span></label>
   <div class="row"><button type="button" class="back" data-b>Atrás</button><button type="button" data-n>Continuar</button></div></div>
 <div class="step" data-s="2"><h1>¿Cómo nos has conocido?</h1><p class="s">Nos ayuda a saber cómo llega la gente a Makoy.</p>
@@ -232,7 +232,7 @@ def register(app, FRIENDS, friends):
         err = None
         if not name:
             err = "Pon tu nombre."
-        elif name.lower() in ("alvaro", "álvaro", "admin") or cuentas.norm(name) in {cuentas.norm(f["name"]) for f in friends()}:
+        elif name.lower() in (str(__import__("perfil_app").get("nombre")).lower(), "admin") or cuentas.norm(name) in {cuentas.norm(f["name"]) for f in friends()}:
             err = "Ese nombre ya está cogido. Si ya tienes cuenta, entra con tu PIN en /entrar."
         elif not cuentas.valid_pin(pin):
             err = "El PIN tiene que tener de 4 a 6 números y no todos iguales."

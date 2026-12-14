@@ -3,85 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#090909">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Actividad · Makoy Corp</title>
   <link rel="manifest" href="/actividad/manifest.json" crossorigin="use-credentials">
-  <link rel="apple-touch-icon" href="/static/iconos/sede-180.png">
+  <link rel="icon" href="/static/iconos/actividad-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/actividad-180.png">
+  <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <style>
-    :root { color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; background: #090909; color: #fafafa; }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    main {
-      max-width: 760px; margin-inline: auto;
-      padding: calc(26px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
-               calc(36px + env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
-    }
-    header { margin-block-end: 24px; }
-    h1 { font-size: clamp(2.4rem, 11vw, 4rem); line-height: 1; letter-spacing: -.06em; margin: .25rem 0 .45rem; }
-    h2 { font-size: 1.15rem; margin: 0; }
-    p { margin: 0; }
-    .muted, small { color: #b7b7b7; }
-    .card { padding: clamp(15px, 4vw, 22px); border: 1px solid #292929; border-radius: 20px; background: #131313; }
-    .stack { display: grid; gap: 12px; }
-    .row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-    .task { display: grid; gap: 7px; padding-top: 12px; border-top: 1px solid #292929; }
-    .task strong, .order-title { overflow-wrap: anywhere; }
-    .order-title { white-space: pre-wrap; }
-    .numbers { font-variant-numeric: tabular-nums; }
-    progress { display: block; width: 100%; height: 7px; border: 0; border-radius: 10px; overflow: hidden; appearance: none; background: #363636; }
-    progress::-webkit-progress-bar { background: #363636; }
-    progress::-webkit-progress-value { background: #fafafa; border-radius: 10px; }
-    progress::-moz-progress-bar { background: #fafafa; border-radius: 10px; }
-    form { display: grid; gap: 12px; }
-    label { display: grid; gap: 6px; font-size: .9rem; }
-    textarea, select, button { font: inherit; font-size: 1rem; border-radius: 12px; min-height: 44px; }
-    textarea, select { width: 100%; padding: 10px 12px; border: 1px solid #424242; background: #090909; color: inherit; }
-    textarea { resize: vertical; }
-    button { padding: 10px 18px; border: 0; background: #fafafa; color: #101010; font-weight: 650; cursor: pointer; }
-    button:disabled { opacity: .55; cursor: default; }
-    pre { margin: 0; padding: 10px; background: #090909; border-radius: 10px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 13rem; overflow: auto; font-size: .78rem; }
-    #aviso:empty, #respuesta:empty { display: none; }
-    :focus-visible { outline: 2px solid #fafafa; outline-offset: 3px; }
-    [hidden] { display: none !important; }
-  
-    /* Makoy Corp: marca común */
-    :root { background: #0b0b0c; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
-    body { background: radial-gradient(900px 520px at 12% -10%,rgba(255,122,69,.13),transparent 60%),radial-gradient(700px 480px at 100% 0%,rgba(255,179,107,.08),transparent 60%),#0b0b0c fixed }
-    h1 { font-weight: 760; background: linear-gradient(180deg,#fff 30%,#b9b9c8); -webkit-background-clip: text; background-clip: text; color: transparent }
-    .muted, small { color: #9a9aa8 }
-    .card { border-color: rgba(255,255,255,.08); background: linear-gradient(180deg,rgba(255,255,255,.025),transparent),#111116;
-             box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 24px 48px -28px rgba(0,0,0,.75) }
-    .task { border-top-color: rgba(255,255,255,.08) }
-    progress, progress::-webkit-progress-bar { background: #202029 }
-    progress::-webkit-progress-value { background: linear-gradient(90deg,#ff9a5a,#ffb36b) }
-    progress::-moz-progress-bar { background: linear-gradient(90deg,#ff9a5a,#ffb36b) }
-    textarea, select { background: rgba(0,0,0,.35); border-color: rgba(255,255,255,.1) }
-    textarea:focus, select:focus { outline: none; border-color: #ff7a45; box-shadow: 0 0 0 4px rgba(255,122,69,.14) }
-    button { border: 1px solid rgba(255,255,255,.1); background: #18181f; color: #f4f4f7; transition: transform .12s, background .18s }
-    button:active { transform: scale(.97) }
-    button[type=submit], button.primary { background: linear-gradient(135deg,#ff9a5a,#ff6a3d 45%,#ffb36b); color: #fff; border-color: transparent; font-weight: 650 }
+    .activity .task .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px }
+    .activity .task { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0 }
+    .activity .row { justify-content: space-between; border: 0; padding: 0 }
+    .activity .order-title { white-space: pre-wrap }
+    .activity .numbers { font-variant-numeric: tabular-nums }
+    .activity progress { height: 8px; margin: 2px 0 }
+    .activity form, .activity label { display: grid; gap: 8px }
+    .activity pre { background: var(--bg-2); padding: 12px; border-radius: var(--radius-sm); margin: 0 }
+    .activity #aviso:empty, .activity #respuesta:empty { display: none }
 </style>
+  <link rel="stylesheet" href="/app/assets/apps_marco.css">
+  <link rel="stylesheet" href="/app/assets/marca.css">
+  <script defer src="/eco.js"></script>
   <script defer src="/actividad/actividad.js"></script>
 </head>
-<body>
-  <main>
-    <header>
-      <p class="muted">Makoy Corp</p>
-      <h1>Actividad</h1>
-      <p class="muted">Tiempos estimados para los trabajos en marcha.</p>
-    </header>
-
-    <div class="stack">
-      <section id="total" class="card row" aria-label="Total combinado" hidden>
-        <h2>Total combinado</h2>
-        <p id="total-valor" class="numbers"></p>
-      </section>
-      <p id="aviso" class="muted" role="status">Cargando actividad…</p>
-      <div id="motores" class="stack"></div>
-
-      <section class="card stack" aria-labelledby="orden-titulo">
+<body class="activity marco-page">
+  <div class="marco">
+    <div class="marco-apps"><nav id="app-links" aria-label="Aplicaciones de Makoy"></nav></div>
+    <aside class="marco-side" aria-label="Actividad">
+      <div class="marco-logo"><img src="/static/iconos/actividad-180.png" width="30" height="30" alt=""><b>Actividad</b></div>
+      <p class="eyebrow">Secciones</p>
+      <nav class="marco-nav" aria-label="Secciones de Actividad">
+        <a href="#total" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg><span>Total</span></a>
+        <a href="#por-motor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 16v-4m5 4V8m5 8v-6"/></svg><span>Por motor</span></a>
+        <a href="#orden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/></svg><span>Mandar orden</span></a>
+        <a href="#historial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span>Últimas órdenes</span></a>
+      </nav>
+      <div class="marco-shortcuts"><kbd>⌘K</kbd> Apps y acciones</div>
+    </aside>
+    <main class="marco-main">
+      <header class="marco-head">
+        <div><p class="eyebrow">Makoy Corp</p><h1>Actividad</h1></div>
+        <a class="button primary" href="#orden">Mandar orden</a>
+      </header>
+    <div class="mk-grid marco-columns">
+      <div class="stack" id="seguimiento">
+        <section id="total" class="mk-card stack" aria-label="Total combinado" hidden>
+          <div class="row"><h2>Total combinado</h2><span id="total-valor" class="mk-chip"></span></div>
+          <div class="mk-stat" id="total-medicion" hidden><b id="total-pct"></b><span id="total-cobertura"></span></div>
+          <progress id="total-barra" max="100" aria-label="Progreso medio estimado" hidden></progress>
+        </section>
+        <p id="aviso" class="muted" role="status">Cargando actividad…</p>
+        <section id="por-motor" aria-label="Por motor">
+          <div id="motores" class="stack"><div class="mk-skel" aria-hidden="true"></div></div>
+        </section>
+      </div>
+      <div class="stack">
+      <section id="orden" class="mk-card stack" aria-labelledby="orden-titulo">
         <h2 id="orden-titulo">Mandar orden</h2>
         <form id="enviar">
           <label>Orden para ChatGPT
@@ -93,18 +71,18 @@
               <option value="cerebro">Cerebro</option>
             </select>
           </label>
-          <button type="submit">Enviar orden</button>
+          <button class="primary" type="submit">Enviar orden</button>
           <p id="respuesta" role="status"></p>
         </form>
       </section>
 
-      <section class="card stack" aria-labelledby="ordenes-titulo">
+      <section id="historial" class="mk-card stack" aria-labelledby="ordenes-titulo">
         <h2 id="ordenes-titulo">Últimas órdenes</h2>
         <div id="ordenes" class="stack"><p class="muted">Cargando órdenes…</p></div>
       </section>
     </div>
-    <footer data-enlace-movil="actividad"></footer>
-  </main>
-<script defer src="/enlaces.js"></script>
+      </div>
+    </main>
+  </div>
 </body>
 </html>

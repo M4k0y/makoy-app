@@ -1,0 +1,122 @@
+name: Release de Makoy
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  makoy:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archivo: Makoy-Setup-Windows.zip
+          - os: macos-latest
+            archivo: Makoy-Mac.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preparar la fuente pública
+        shell: bash
+        run: |
+          set -eu
+          public="$RUNNER_TEMP/makoy-publico"
+          if [[ -f tools/exportar_publico.py ]]; then
+            python tools/exportar_publico.py "$public"
+          else
+            python empaquetado/verificar_exportacion.py
+            mkdir -p "$public"
+            git archive HEAD | tar -xf - -C "$public"
+          fi
+      - name: Compilar
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/makoy-publico"
+          python -m pip install -r requirements-base.txt pyinstaller
+          python -m PyInstaller --noconfirm empaquetado/makoy.spec
+      - name: Probar el ejecutable antes de empaquetar
+        shell: bash
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/makoy-publico"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            python empaquetado/smoke.py dist/Makoy/Makoy.exe
+          else
+            python empaquetado/smoke.py dist/Makoy.app/Contents/MacOS/Makoy
+          fi
+      - name: Preparar ZIP de Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dist = Join-Path $env:RUNNER_TEMP 'makoy-publico/dist/Makoy'
+          if (-not (Test-Path (Join-Path $dist 'Makoy.exe'))) { throw 'Falta Makoy.exe' }
+          Compress-Archive -Path $dist -DestinationPath Makoy-Setup-Windows.zip
+      - name: Preparar DMG de Mac
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eu
+          imagen="$(mktemp -d)"
+          cp -R "$RUNNER_TEMP/makoy-publico/dist/Makoy.app" "$imagen/"
+          ln -s /Applications "$imagen/Applications"
+          hdiutil create -volname Makoy -srcfolder "$imagen" -format UDZO Makoy-Mac.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archivo }}
+          path: ${{ matrix.archivo }}
+          if-no-files-found: error
+
+  launcher:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Preparar la fuente pública y compilar Launcher
+        shell: bash
+        run: |
+          set -eu
+          public="$RUNNER_TEMP/makoy-publico"
+          if [[ -f tools/exportar_publico.py ]]; then
+            python tools/exportar_publico.py "$public"
+          else
+            python empaquetado/verificar_exportacion.py
+            mkdir -p "$public"
+            git archive HEAD | tar -xf - -C "$public"
+          fi
+          zsh "$public/mac/build_launcher.sh" --dmg "$PWD/Makoy-Launcher-Mac.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Makoy-Launcher-Mac.dmg
+          path: Makoy-Launcher-Mac.dmg
+          if-no-files-found: error
+
+  publicar:
+    needs: [makoy, launcher]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          fail_on_unmatched_files: true
+          files: |
+            dist/Makoy-Setup-Windows.zip
+            dist/Makoy-Mac.dmg
+            dist/Makoy-Launcher-Mac.dmg

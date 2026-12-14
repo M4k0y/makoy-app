@@ -187,6 +187,7 @@ function renderMode(mode) {
   const details = $("#mode-details");
   details.className = "mk-chip" + (mode.activo ? " accent" : "");
   details.textContent = mode.activo ? [
+    "Modo juego activo",
     mode.cerradas?.length ? `Apps cerradas: ${mode.cerradas.join(", ")}` : "",
     mode.pausados?.length ? "Compilaciones en pausa" : "",
     mode.descargas_pausadas ? "Descargas en pausa" : "",
@@ -283,9 +284,19 @@ function syncRefresh() {
 document.addEventListener("visibilitychange", syncRefresh);
 syncRefresh();
 
-window.MakoyEco?.add([
-  {t: "Biblioteca de juegos", href: "/app/juegos#biblioteca"},
-  {t: "Compilaciones y gestor", href: "/app/juegos#compilaciones"},
-  {t: "Buscar juego", run() { $("#filter").focus(); }},
-  {t: "Preparar el Mac para jugar", href: "/app/optimizador"},
-]);
+document.addEventListener("DOMContentLoaded", () => {
+  const enlaces = [...document.querySelectorAll(".marco-nav a")];
+  function marcarSeccion() {
+    const destino = enlaces.find(enlace => enlace.hash === location.hash) || enlaces[0];
+    for (const enlace of enlaces) {
+      if (enlace === destino) enlace.setAttribute("aria-current", "location");
+      else enlace.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("hashchange", marcarSeccion);
+  marcarSeccion();
+  window.MakoyEco?.add([
+    ...enlaces.map(enlace => ({t: enlace.textContent.trim(), g: "Arena", href: enlace.href})),
+    {t: "Buscar juego", run() { $("#filter").focus(); }},
+  ]);
+});

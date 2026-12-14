@@ -5,6 +5,7 @@ Todo vive en ~/Music/Makoy Estudio/<usuario>/<proyecto>/ (meta.json + archivos).
 - Álvaro (admin) ve todo y gestiona las invitaciones.
 - «Exportar aquí»: carpeta donde FL Studio exporta; sus WAV aparecen en la bandeja para meterlos en un proyecto.
 """
+import perfil_app
 import json
 import math
 import hashlib
@@ -17,6 +18,8 @@ import uuid
 import zipfile
 from datetime import datetime
 from pathlib import Path
+
+from plataforma import solo_mac
 
 from fastapi import File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
@@ -124,7 +127,7 @@ def register(app, FRIENDS, friends, lan_ip, safe_name, tailscale_ip=lambda: None
             st = next((x for x in json.loads((Path.home() / "Documents/Makoy/ajustes.json").read_text()) if x.get("id") == "yo"), {})
         except Exception:
             st = {}
-        return {"compis": st.get("compis", "Persona 1, Persona 2, Persona 3"), "presupuesto": st.get("presupuesto", 100), "comensales": st.get("comensales", 3)}
+        return {"compis": st.get("compis", ", ".join(perfil_app.get("compis"))), "presupuesto": st.get("presupuesto", 100), "comensales": st.get("comensales", 3)}
 
     @app.put("/api/estudio/friends/{fid}")
     def edit_friend(req: Request, fid: str, body: dict):
@@ -647,5 +650,6 @@ def register(app, FRIENDS, friends, lan_ip, safe_name, tailscale_ip=lambda: None
     @app.post("/api/estudio/inbox/reveal")
     def inbox_reveal(req: Request):
         admin_only(req)
+        solo_mac()
         subprocess.run(["open", "-a", "Finder", str(INBOX)])
         return {"ok": True}

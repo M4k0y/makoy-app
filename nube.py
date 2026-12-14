@@ -11,7 +11,10 @@ import threading
 import time
 from pathlib import Path
 
-ICLOUD = Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Makoy"
+from plataforma import es_mac, raiz_datos
+
+ICLOUD = (Path.home() / "Library" / "Mobile Documents" / "com~apple~CloudDocs" / "Makoy"
+          if es_mac() else raiz_datos())
 STEM_LAB = ICLOUD / "Stem Lab"
 ESTUDIO = ICLOUD / "Makoy Estudio"
 ARCHIVOS = ICLOUD / "Makoy Archivos"
@@ -40,13 +43,16 @@ def enable_materialization():
 
 def local_size(p: Path) -> int:
     try:
-        return p.stat().st_blocks * 512   # lo que ocupa de verdad en el disco (0 si solo está en iCloud)
+        st = p.stat()
+        return st.st_blocks * 512 if es_mac() else st.st_size   # lo que ocupa de verdad en el disco (0 si solo está en iCloud)
     except OSError:
         return 0
 
 
 def evict_idle(force=False):
     """Suelta del Mac los archivos grandes sin uso reciente. Devuelve los bytes liberados."""
+    if not es_mac():
+        return 0
     freed, now = 0, time.time()
     for root in (STEM_LAB, ARCHIVOS):   # Estudio se queda siempre en el Mac: las canciones del grupo cargan al momento
         for f in root.rglob("*"):
@@ -81,6 +87,8 @@ def usage():
 
 
 def start_watcher():
+    if not es_mac():
+        return
     def loop():
         time.sleep(120)
         while True:

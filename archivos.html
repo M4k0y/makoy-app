@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0b0c">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="BÓVEDA">
@@ -12,34 +12,59 @@
   <link rel="icon" href="/static/iconos/boveda-180.png">
   <link rel="apple-touch-icon" href="/static/iconos/boveda-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
-  <link rel="stylesheet" href="/app/assets/marca.css">
   <script type="module" src="/app/assets/archivos_app.js"></script>
-  <script defer src="/app_links.js"></script>
+  <style>
+    .files .disk-grid { padding: 0; margin-bottom: 12px }
+    .files .disk { border: 1px solid var(--line); display: grid; gap: 6px }
+    .files .disk p { margin: 0 }
+    .files .folder::before { content: none }
+    .files .folder { display: inline-flex; gap: 8px; align-items: center }
+    .files #listing .row { padding-inline: 8px }
+    .files #listing .row:nth-of-type(even) { background: var(--bg-2) }
+    .files .mc-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 360px }
+    .files .mc-fg.warn { stroke: var(--bad) }
+    .files .mc-fg { transition-duration: var(--dur) }
+    .files .mc-rec.alta { border-color: var(--bad) }
+    .files .mc-rec.media { border-color: var(--warn) }
+    .files .mc-rec.info { border-color: var(--muted) }
+    .files .tm-con { background: var(--bg-2) !important; color: var(--text) }
+    .files .tm-h b, .files .tm-out { color: var(--text) }
+    .files .tm-hecho { color: var(--ok) !important }
+    .files .tm-error { color: var(--bad) !important }
+</style>
+  <link rel="stylesheet" href="/app/assets/apps_marco.css">
+  <link rel="stylesheet" href="/app/assets/marca.css">
+  <script defer src="/eco.js"></script>
 </head>
-<body class="files">
-  <main>
-    <header class="masthead">
-      <img class="brand-icon" src="/static/iconos/boveda-180.png" width="72" height="72" alt="">
-      <div><p class="brand">Makoy Corp</p><h1>BÓVEDA</h1></div>
-      <button id="refresh" type="button">Actualizar</button>
-    </header>
-    <nav id="app-links" data-enlace-movil="boveda" class="app-links" aria-label="Aplicaciones de Makoy"></nav>
-    <section id="disk" class="disk-grid" aria-label="Espacio de los discos"><p class="muted">Consultando discos…</p></section>
-    <nav aria-label="Secciones de archivos" id="navigation">
-      <button data-view="resumen" aria-pressed="true">Resumen</button>
-      <button data-view="ext" aria-pressed="false">EXT</button>
-      <button data-view="bandeja" aria-pressed="false">Bandeja</button>
-      <button data-view="mac" aria-pressed="false">Archivos de Estudio</button>
-      <button data-view="org" aria-pressed="false">Análisis</button>
-      <button data-view="descargas" aria-pressed="false">Descargas</button>
-      <button data-view="sistema" aria-pressed="false">Apps y espacio</button>
-      <button data-view="terminal" aria-pressed="false">Terminal</button>
-    </nav>
+<body class="files marco-page">
+  <div class="marco">
+    <div class="marco-apps"><nav id="app-links" aria-label="Aplicaciones de Makoy"></nav></div>
+    <aside class="marco-side" aria-label="Bóveda">
+      <div class="marco-logo"><img src="/static/iconos/boveda-180.png" width="30" height="30" alt=""><b>Bóveda</b></div>
+      <p class="eyebrow">Secciones</p>
+      <nav class="marco-nav" id="navigation" aria-label="Secciones de Bóveda">
+        <a href="#resumen" data-view="resumen" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Resumen</span></a>
+        <a href="#ext" data-view="ext"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l2-8h12l2 8v6H4zM4 13h16m-4 3h1"/></svg><span>EXT</span></a>
+        <a href="#bandeja" data-view="bandeja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M8 13h8"/></svg><span>Bandeja</span></a>
+        <a href="#mac" data-view="mac"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h6l2 3h10v12H3z"/></svg><span>Archivos de Estudio</span></a>
+        <a href="#org" data-view="org"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M7 16v-4m5 4V8m5 8v-6"/></svg><span>Análisis</span></a>
+        <a href="#descargas" data-view="descargas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><span>Descargas</span></a>
+        <a href="#sistema" data-view="sistema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Apps y espacio</span></a>
+        <a href="#terminal" data-view="terminal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM7 9l3 3-3 3m6 0h4"/></svg><span>Terminal</span></a>
+      </nav>
+      <div class="marco-shortcuts"><kbd>⌘K</kbd> Apps y acciones</div>
+    </aside>
+    <main class="marco-main">
+      <header class="marco-head">
+        <div><p class="eyebrow">Makoy Corp</p><h1>Bóveda</h1></div>
+        <button id="refresh" class="primary" type="button">Actualizar</button>
+      </header>
+    <section id="disk" class="mk-grid disk-grid" aria-label="Espacio de los discos"><div class="mk-skel" role="status" aria-label="Consultando discos"></div></section>
     <div class="bar">
       <p id="notice" role="status" class="grow"></p>
     </div>
     <section id="maintenance" aria-label="Mantenimiento del Mac" hidden></section>
-    <section id="browser" class="panel section" aria-label="Explorador" hidden>
+    <section id="browser" class="mk-card section" aria-label="Explorador" hidden>
       <form class="bar" id="search">
         <input class="grow" name="query" type="search" minlength="2" required aria-label="Buscar en la carpeta actual" placeholder="Buscar en esta carpeta">
         <button>Buscar</button>
@@ -55,7 +80,7 @@
         <p><kbd>/</kbd> Buscar · <kbd>Alt</kbd> + <kbd>↑</kbd> Subir de carpeta · <kbd>R</kbd> Actualizar · <kbd>Espacio</kbd> Vista previa con su botón enfocado · <kbd>Esc</kbd> Cerrar vista previa</p>
       </details>
     </section>
-    <section id="tray" class="panel section" aria-label="Bandeja" hidden>
+    <section id="tray" class="mk-card section" aria-label="Bandeja" hidden>
       <h2>Bandeja</h2>
       <form id="transfer" class="bar">
         <input class="grow" name="path" required aria-label="Ruta del archivo en el Mac" placeholder="~/Downloads/archivo">
@@ -68,14 +93,14 @@
       </div>
       <div id="tray-list"></div>
     </section>
-    <section id="organizer" class="panel section" aria-label="Organizador" hidden>
+    <section id="organizer" class="mk-card section" aria-label="Organizador" hidden>
       <div class="bar">
         <h2 class="grow">Análisis de disco</h2>
         <label>Disco <select id="target"><option value="mac">Mac</option><option value="ext">EXT</option></select></label>
       </div>
       <div id="org-results"></div>
     </section>
-    <section id="downloads" class="panel section" aria-label="Descargas" hidden>
+    <section id="downloads" class="mk-card section" aria-label="Descargas" hidden>
       <h2>Descargas</h2>
       <form id="download-form">
         <label for="links">Un enlace por línea</label>
@@ -84,7 +109,7 @@
       </form>
       <div id="download-list"></div>
     </section>
-    <section id="transfers" class="panel section" aria-label="Traslados a Bandeja" hidden>
+    <section id="transfers" class="mk-card section" aria-label="Traslados a Bandeja" hidden>
       <h2>Traslados a Bandeja</h2>
       <div id="transfer-list"></div>
     </section>
@@ -94,7 +119,7 @@
       <p id="dialog-error" class="error" role="alert"></p>
       <button id="dialog-close" type="button">Cerrar</button>
     </dialog>
-  </main>
-<script defer src="/enlaces.js"></script>
+    </main>
+  </div>
 </body>
 </html>

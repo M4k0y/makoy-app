@@ -1,0 +1,141 @@
+/* Armazón de las apps independientes. Los tokens y controles los define marca.css. */
+.marco-page {
+  --marco-gap: 12px;
+  --marco-top: calc(60px + env(safe-area-inset-top));
+}
+.marco {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  grid-template-areas: "apps apps" "side content";
+  grid-template-rows: auto 1fr;
+  max-width: 1540px;
+  min-height: 100dvh;
+  margin: auto;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
+}
+.marco-apps {
+  grid-area: apps;
+  position: sticky;
+  top: 0;
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  height: var(--marco-top);
+  padding-top: env(safe-area-inset-top);
+  padding-right: 140px;
+  min-width: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.marco-apps #app-links {
+  flex-wrap: nowrap;
+  width: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0;
+}
+.marco-apps #app-links a { flex: none; white-space: nowrap; min-height: 44px }
+.marco-page .eco-fab {
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: auto;
+  min-height: 44px;
+}
+.marco-side {
+  grid-area: side;
+  position: sticky;
+  top: var(--marco-top);
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-width: 0;
+  height: calc(100dvh - var(--marco-top));
+  padding: 14px 10px 12px 0;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+.marco-logo { display: flex; align-items: center; gap: 8px; padding: 0 8px }
+.marco-logo img { border-radius: var(--radius-sm) }
+.marco-side > .eyebrow { margin: 14px 8px 4px }
+.marco .marco-nav { display: grid; gap: 2px; padding: 0; border: 0 }
+.marco-nav a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: .9rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+.marco-nav svg { width: 18px; height: 18px; flex: none }
+.marco .marco-nav a:hover, .marco .marco-nav a[aria-current] {
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.marco-nav a[aria-current] svg { color: var(--accent) }
+.marco-shortcuts {
+  margin-top: auto;
+  padding: 10px 8px 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .78rem;
+}
+.marco main.marco-main {
+  grid-area: content;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 0 calc(28px + env(safe-area-inset-bottom)) 16px;
+}
+.marco-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 var(--marco-gap);
+}
+.marco-head .eyebrow { margin: 0 0 3px }
+.marco-head h1 { margin: 0; font-size: clamp(26px, 3vw, 30px) }
+.marco .mk-card { padding: clamp(16px, 2vw, 18px); min-width: 0 }
+.marco .stack, .marco .mk-grid { gap: var(--marco-gap) }
+.marco .marco-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start }
+.marco :is(section, div)[id] { scroll-margin-top: calc(var(--marco-top) + 10px) }
+.marco .toolbar { margin: 8px 0 12px }
+.marco .mk-empty { padding: 14px 12px }
+.marco #notice:empty { display: none }
+@media (max-width: 900px) {
+  .marco-page { --marco-strips: 52px }
+  .marco {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "apps" "side" "content";
+    grid-template-rows: auto auto 1fr;
+  }
+  .marco-apps { padding-right: 100px }
+  .marco-apps #app-links a[aria-current] { order: -1 }
+  .marco-side {
+    z-index: 30;
+    flex-direction: row;
+    align-items: center;
+    height: var(--marco-strips);
+    padding: 0;
+    gap: 6px;
+    background: var(--bg);
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .marco-logo { padding: 0 4px 0 0; flex: none }
+  .marco-logo b, .marco-side > .eyebrow, .marco-shortcuts { display: none }
+  .marco .marco-nav { display: flex; overflow: auto; min-width: 0; padding-block: 2px }
+  .marco-nav a { white-space: nowrap; flex: none }
+  .marco main.marco-main { padding-inline: 0 }
+  .marco .marco-columns { grid-template-columns: minmax(0, 1fr) }
+  .marco :is(section, div)[id] { scroll-margin-top: calc(var(--marco-top) + var(--marco-strips) + 10px) }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .marco-apps { padding-right: 140px }
+}

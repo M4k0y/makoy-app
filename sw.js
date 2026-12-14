@@ -43,9 +43,43 @@ self.addEventListener("fetch", e => {
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET" || u.origin !== location.origin || u.search.includes("fmt=")) return;
-  if (u.pathname === "/enlaces") return;
-  const shell = r.mode === "navigate" || /\.(js|png|json)$/.test(u.pathname) || /^\/api\/(me|estudio\/projects|lylium\/feed|perfil|playlists)/.test(u.pathname);
+  if (u.pathname === "/enlaces" || r.mode === "navigate" || r.cache === "no-store") return;
+  const shell = /\.(js|png|json)$/.test(u.pathname) || /^\/api\/(me|estudio\/projects|lylium\/feed|perfil|playlists)/.test(u.pathname);
   if (!shell) return;
-  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open("makoy-shell").then(c => c.put(r.mode === "navigate" ? "/" : r, cp)); } return res; })
-    .catch(async () => (await caches.match(r.mode === "navigate" ? "/" : r, {ignoreSearch: r.mode === "navigate"})) || Response.error()));
+  e.respondWith(fetch(r).then(res => { if (res.ok) { const cp = res.clone(); caches.open("makoy-shell").then(c => c.put(r, cp)); } return res; })
+    .catch(async () => (await caches.match(r)) || Response.error()));
+});
+
+// Recuperar navegaciones de lectura sin almacenar pantallas ni datos privados.
+self.addEventListener("fetch", event => {
+  const req = event.request, url = new URL(req.url);
+  if (req.mode !== "navigate" || req.method !== "GET" || url.origin !== self.location.origin ||
+      url.search || !/^\/(?:sede|actividad|app\/[\w-]+)?$/.test(url.pathname)) return;
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(req);
+      if (![502,503,504].includes(response.status)) return response;
+    } catch {}
+    return new Response(`<!doctype html><html lang="es"><meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <title>Makoy · Sin conexión</title>
+      <style>body{background:#101012;color:#fafafa;font:16px/1.5 system-ui;display:grid;place-items:center;min-height:90vh;margin:0}
+      main{width:min(82vw,360px)}p{color:#bdbdc6}button{border:none;border-radius:16px;padding:14px 22px;font:inherit}</style>
+      <main>MAKOY<h1>Sin conexión</h1><p>Comprueba la red y que el Mac esté encendido. Volveremos a esta página cuando responda.</p>
+      <button onclick="location.reload()">Reintentar ahora</button></main>
+      <script>
+      let busy=false;
+      async function retry(){
+        if(document.hidden||busy)return;
+        busy=true;
+        try{
+          const r=await fetch('/api/me',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+          if(r.ok||[401,403].includes(r.status))location.reload();
+        }catch{}finally{busy=false}
+      }
+      addEventListener('online',retry);
+      document.addEventListener('visibilitychange',retry);
+      setInterval(retry,10000);
+      </script></html>`, {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+  })());
 });

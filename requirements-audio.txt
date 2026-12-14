@@ -1,0 +1,10 @@
+torch==2.5.1
+torchaudio==2.5.1
+demucs
+librosa
+soundfile
+essentia; sys_platform != "win32"
+matchering
+basic-pitch
+setuptools<81
+mlx-whisper; sys_platform == "darwin" and platform_machine == "arm64"

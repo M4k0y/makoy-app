@@ -1,4 +1,4 @@
-"""Captación de clientes para la agencia: negocios de Vigo y Cangas sin web en OpenStreetMap.
+"""Captación de clientes para la agencia: negocios de tu zona (perfil) sin web en OpenStreetMap.
 
 Flujo (todo dentro de Makoy, nada se envía solo):
 1. buscar(): Overpass API (OpenStreetMap, gratis y sin clave) → bares, cafés, restaurantes,
@@ -23,6 +23,7 @@ App: /app/clientes (captacion.html + captacion.js).
 Nunca se envía nada solo: WhatsApp, correo y llamada los hace Álvaro (la LSSI prohíbe el
 correo comercial no solicitado; el primer contacto va por teléfono, WhatsApp o en persona).
 """
+import perfil_app
 import json
 import re
 import threading
@@ -49,12 +50,13 @@ from permisos import exigir_admin
 ZONA_HORARIA = ZoneInfo("Europe/Madrid")
 CONFIG = Path.home() / "Documents" / "Makoy" / "captacion.json"
 # reparto: cuántos de cada tipo entran cada día (si no está, `por_dia` repartidos entre `tipos`)
-CONFIG_DEFECTO = {"activo": True, "por_dia": 3, "zonas": ["vigo", "cangas"], "tipos": ["barberia", "restaurantes"],
+CONFIG_DEFECTO = {"activo": True, "por_dia": 3, "zonas": perfil_app.get("zonas_captacion"), "tipos": ["barberia", "restaurantes"],
                   "hora": "09:30", "potencial_minimo": 3, "reparto": {"barberia": 3, "restaurantes": 2},
                   "minimo_por_tipo": {"barberia": 2}}
 ROOT = Path(__file__).resolve().parent
 # áreas de OSM: id (relación + 3600000000) o, si es None, el municipio por su nombre exacto en OSM
-ZONAS = {"vigo": ("Vigo", 3600341381), "cangas": ("Cangas", 3600346571), "moana": ("Moaña", None),
+ZONAS = {  # público: tal cual (lista de ciudades, no es un dato personal)
+    "vigo": ("Vigo", 3600341381), "cangas": ("Cangas", 3600346571), "moana": ("Moaña", None),
          "redondela": ("Redondela", None), "pontevedra": ("Pontevedra", None), "marin": ("Marín", None),
          "ourense": ("Ourense", None), "santiago": ("Santiago de Compostela", None), "coruna": ("A Coruña", None),
          "madrid": ("Madrid", None), "barcelona": ("Barcelona", None), "valencia": ("València", None), "sevilla": ("Sevilla", None),
@@ -102,7 +104,7 @@ ZONAS = {"vigo": ("Vigo", 3600341381), "cangas": ("Cangas", 3600346571), "moana"
          "algeciras": ("Algeciras", None),
          "laspalmasdegrancanaria": ("Las Palmas de Gran Canaria", None),
          "santacruzdetenerife": ("Santa Cruz de Tenerife", None)}
-RANKING_TIPOS = ("barberia", "restaurantes")
+RANKING_TIPOS = ("barberia", "restaurantes", "belleza")
 # filtro de Overpass (o lista de filtros que se suman)
 TIPOS = {
     "barberia": ("Barberías", ['["shop"="barber"]', '["shop"="hairdresser"]["name"~"barber|barbero",i]', '["hairdresser"~"barber|men"]'],
@@ -187,7 +189,7 @@ def _slugs(nombre: str) -> list[str]:
     return list(dict.fromkeys(x for x in (base, "-".join(palabras), sin) if len(x) >= 4))
 
 
-def _responde(url: str, palabras: list[str]) -> str:
+def _responde(url: str, palabras: list[str], sector: list[str] | None = None) -> str:
     """URL final si responde, sigue en su dominio y la página nombra al negocio; si no, ""."""
     import urllib.request
     dominio = urllib.parse.urlsplit(url).hostname
@@ -198,21 +200,41 @@ def _responde(url: str, palabras: list[str]) -> str:
             cuerpo = unicodedata.normalize("NFKD", r.read(80000).decode("utf-8", "ignore").casefold()).encode("ascii", "ignore").decode()
             aparcado = any(x in cuerpo for x in ("domain is for sale", "dominio esta a la venta", "parked", "sedo.com", "buy this domain"))
             if r.status < 400 and final.removeprefix("www.") == dominio.removeprefix("www.") and not aparcado \
-                    and any(p in cuerpo for p in palabras):
+                    and any(p in cuerpo for p in palabras) and (not sector or any(p in cuerpo for p in sector)):
+                _reserva[r.geturl()] = any(x in cuerpo for x in RESERVAS)
                 return r.geturl()
     except Exception:
         pass
     return ""
 
 
-def comprobar_web(nombre: str) -> dict:
-    """Prueba nombre.es / .com en paralelo. Si responde, puede que tengan web: confírmalo abriéndola."""
+def comprobar_web(nombre: str, sector: list[str] | None = None) -> dict:
+    """Prueba nombre.es / .com en paralelo. Con `sector`, la página además tiene que hablar del oficio
+    (evita falsos positivos: telmorodriguez.com era una bodega). Si responde, confírmalo abriéndola."""
     urls = [f"https://{s}.{tld}" for s in _slugs(nombre) for tld in ("es", "com")][:6]
     n = unicodedata.normalize("NFKD", nombre.casefold()).encode("ascii", "ignore").decode()
     palabras = [p for p in re.findall(r"[a-z0-9]+", n) if len(p) >= 4] or [n]
     with ThreadPoolExecutor(6) as ex:
-        vivas = [u for u in ex.map(lambda u: _responde(u, palabras), urls) if u]
+        vivas = [u for u in ex.map(lambda u: _responde(u, palabras, sector), urls) if u]
     return {"nombre": nombre, "probadas": urls, "posibles": vivas, "sin_web": not vivas}
+
+
+SECTOR = {"barberia": ["barber", "peluquer"], "belleza": ["peluquer", "estetica", "salon", "tattoo", "tatuaje", "unas"]}
+RESERVAS = ("booksy.com", "fresha.com/a/", "treatwell.", "reservio", "timify", "bookitit", "simplybook", "calendly")
+VERIFICAR = True  # los tests lo apagan (sin red)
+
+
+def verificar(f: dict) -> str:
+    """"" si cumple (sin web propia ni reserva online); si no, el motivo para no meterlo en Clientes."""
+    if not VERIFICAR:
+        return ""
+    r = comprobar_web(f["nombre"], SECTOR.get(f.get("tipo"), None))
+    for u in r["posibles"]:
+        return f"Tiene web: {u}" + (" (reserva online)" if _reserva.get(u) else "")
+    return ""
+
+
+_reserva: dict = {}
 
 
 def _foto(t: dict) -> str:
@@ -375,6 +397,12 @@ def importar(fichas: list, hoy: date | None = None, decision: str = "") -> list:
     proxima = {"ya": hoy.isoformat(), "cola": ""}.get(decision, dia_laborable(hoy).isoformat())
     ahora = datetime.now(ZONA_HORARIA).isoformat(timespec="seconds")
     nuevos = []
+    with ThreadPoolExecutor(4) as ex:  # fuera del candado: la red tarda
+        motivos = dict(zip((f["id"] for f in fichas), ex.map(verificar, fichas)))
+    for fid, m in motivos.items():
+        if m:
+            descartar(fid)
+    fichas = [f for f in fichas if not motivos[f["id"]]]
     with _lock:
         clientes = db_read("clientes")
         ya = {_clave(c.get("nombre")) for c in clientes} | {c.get("id") for c in clientes}
@@ -393,7 +421,7 @@ def importar(fichas: list, hoy: date | None = None, decision: str = "") -> list:
                 "id": f["id"], "nombre": f["nombre"], "zona": f["zona"], "telefono": f["telefono"],
                 "servicios": " + ".join(x["nombre"] for x in p["lineas"]), "estado": "En cola" if decision == "cola" else "Prospecto", "proxima": proxima,
                 "siguiente": f"Comprobar en Google que no tienen web; primer contacto por {contacto}.",
-                "tipo": f["tipo"], "categoria": f.get("categoria", ""), "email": f.get("email", ""),
+                "tipo": f["tipo"], "categoria": f.get("categoria", ""), "email": f.get("email", ""), "direccion": f.get("direccion", ""),
                 "instagram": f.get("instagram", ""), "horario": f.get("horario", ""),
                 "diagnostico": diag, "presupuesto": p["pack"], "potencial": diag["potencial"]["nivel"],
                 "guion": necesidades.guion(f, diag), "correo": necesidades.correo(f, diag, bool(demo)), "demo": demo,
@@ -401,7 +429,9 @@ def importar(fichas: list, hoy: date | None = None, decision: str = "") -> list:
                           + (f"Instagram: {f['instagram']}. " if f["instagram"] else "")
                           + (f"Horario: {f['horario']}. " if f["horario"] else "") + f"Mapa: {f['mapa']}"),
                 "mensaje": texto, "whatsapp": whatsapp(f["telefono"], texto), "google": f["google"],
+                "mensaje_si": (si := necesidades.mensaje_si(f, diag)), "whatsapp_si": whatsapp(f["telefono"], si),
                 "origen": "captacion", "creado": ahora,
+                "verificacion": f"Sin web propia ni reserva online encontradas (revisado {date.today():%d-%m-%Y})." if VERIFICAR else "",
             })
             ya.add(f["id"])
         if nuevos:
@@ -483,18 +513,32 @@ def estado() -> dict:
                     for c in pendientes[:12]]}
 
 
-FASES = ("En cola", "Prospecto", "Llamar luego", "Contactado", "Interesado", "Cita", "Aceptado", "Descartado")
+FASES = ("En cola", "Me gusta", "Prospecto", "Llamar luego", "Contactado", "Interesado", "Cita", "Aceptado", "Descartado")
+# Proceso de venta: cada etapa agrupa estados y dice qué toca hacer.
+ETAPAS = (
+    ("revisar", "Sin revisar", ("En cola",), "Míralos en la vista previa y decide: me gusta, empezar ya o no."),
+    ("gustan", "Me gustan", ("Me gusta",), "Tu lista corta. Cuando quieras trabajarlos, «Empezar ya»."),
+    ("llamar", "Para llamar", ("Prospecto", "Llamar luego"), "Llámalos con el guion. Primero los de hoy."),
+    ("contactados", "Contactados", ("Contactado",), "Ya hablaste o les escribiste: espera respuesta o insiste a los 3 días."),
+    ("interesados", "Interesados", ("Interesado",), "Quieren verlo: cierra una cita para enseñar la demo."),
+    ("cita", "Cita", ("Cita",), "Ve con la demo en el iPhone y cierra precio y fecha."),
+    ("clientes", "Clientes", ("Aceptado",), "Pide textos, fotos y logo; cobra la mitad al empezar."),
+    ("descartados", "Descartados", ("Descartado",), "No interesan. Puedes recuperarlos."),
+)
 
 
 def embudo() -> dict:
     clientes = [c for c in db_read("clientes") if c.get("origen") == "captacion"]
-    fases = {f: [] for f in FASES}
-    for c in clientes:
-        fases.setdefault(c.get("estado") or "Prospecto", []).append({k: c.get(k) for k in AGENDA_CAMPOS} | _completar(c))
-    for lista in fases.values():
-        lista.sort(key=lambda c: -((c.get("diagnostico") or {}).get("potencial", {}).get("puntos", 0)))
-    return {"fases": [{"fase": f, "total": len(v), "importe": sum(c.get("presupuesto") or 0 for c in v), "negocios": v}
-                      for f, v in fases.items()]}
+    hoy = datetime.now(ZONA_HORARIA).date().isoformat()
+    vista = lambda c: {k: c.get(k) for k in AGENDA_CAMPOS} | _completar(c) | {"marca": demo_web.marca(c["demo"]) if c.get("demo") else None}
+    puntos = lambda c: -((c.get("diagnostico") or {}).get("potencial", {}).get("puntos", 0))
+    out = []
+    for clave, nombre, estados, que in ETAPAS:
+        v = [vista(c) for c in clientes if (c.get("estado") or "Prospecto") in estados]
+        v.sort(key=lambda c: ((c.get("proxima") or "9")[:16], puntos(c)) if clave in ("llamar", "contactados", "cita") else (puntos(c),))
+        out.append({"clave": clave, "fase": nombre, "que": que, "total": len(v), "importe": sum(c.get("presupuesto") or 0 for c in v),
+                    "hoy": sum(1 for c in v if c.get("proxima") and c["proxima"][:10] <= hoy), "negocios": v})
+    return {"fases": out}
 
 
 class Importar(BaseModel):
@@ -516,14 +560,14 @@ class Oportunidad(BaseModel):
 
 
 class Contacto(BaseModel):
-    estado: str = Field(pattern="^(Contactado|Interesado|Descartado|Prospecto|Llamar luego|Cita|Aceptado|En cola|Empezar)$")
+    estado: str = Field(pattern="^(Contactado|Interesado|Descartado|Prospecto|Llamar luego|Cita|Aceptado|En cola|Empezar|Me gusta)$")
     nota: str = Field("", max_length=300)
     fecha: str = Field("", pattern=r"^(\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?)?$")
 
 
 AGENDA_CAMPOS = ("id", "nombre", "zona", "telefono", "email", "instagram", "horario", "servicios", "estado", "proxima", "cita",
                  "siguiente", "notas", "mensaje", "whatsapp", "google", "presupuesto", "potencial", "guion", "correo", "demo",
-                 "diagnostico", "tipo")
+                 "diagnostico", "tipo", "mensaje_si", "whatsapp_si", "estilo", "categoria", "direccion", "historial", "intentos", "verificacion", "motivo")
 
 
 def _completar(c: dict) -> dict:
@@ -545,7 +589,7 @@ def agenda() -> dict:
                and c.get("estado") not in ("Descartado", "Aceptado") and c.get("proxima")]
     orden = {"Cita": 0, "Interesado": 1, "Llamar luego": 2, "Contactado": 3, "Prospecto": 4}
     clave = lambda c: (c.get("proxima", ""), orden.get(c.get("estado"), 9), -(c.get("diagnostico") or {}).get("potencial", {}).get("puntos", 0))
-    vista = lambda c: {k: c.get(k) for k in AGENDA_CAMPOS} | _completar(c)
+    vista = lambda c: {k: c.get(k) for k in AGENDA_CAMPOS} | _completar(c) | {"marca": demo_web.marca(c["demo"]) if c.get("demo") else None}
     return {"hoy": [vista(c) for c in sorted((c for c in activos if c["proxima"][:10] <= hoy.isoformat()), key=clave)],
             "proximos": [vista(c) for c in sorted((c for c in activos if hoy.isoformat() < c["proxima"][:10] <= limite), key=clave)],
             "ganado": sum(c.get("presupuesto") or 0 for c in db_read("clientes") if c.get("origen") == "captacion" and c.get("estado") == "Aceptado")}
@@ -592,6 +636,9 @@ def register(app, auto: bool = True):
             if item.estado == "Empezar":
                 c["proxima"] = hoy.isoformat()
                 c["siguiente"] = "Empezamos: comprobar en Google que no tienen web y llamar."
+            elif item.estado == "Me gusta":
+                c["proxima"] = ""
+                c["siguiente"] = "Te gusta: cuando quieras trabajarlo, «Empezar ya»."
             elif item.estado == "En cola":
                 c["proxima"] = ""
                 c["siguiente"] = "En cola: sale en «Hoy» cuando pulses «Empezar ya»."
@@ -614,6 +661,10 @@ def register(app, auto: bool = True):
                 c["siguiente"] = "Pedir textos, fotos y logo; cobrar la mitad al empezar."
             elif item.estado == "Descartado":
                 c["proxima"] = ""
+            if item.estado == "Llamar luego":
+                c["intentos"] = int(c.get("intentos") or 0) + 1
+            c.setdefault("historial", []).append({"f": datetime.now(ZONA_HORARIA).isoformat(timespec="minutes"), "e": item.estado})
+            c["historial"] = c["historial"][-30:]
             if item.nota:
                 c["notas"] = (c.get("notas", "") + f"\n{hoy:%d-%m}: {item.nota}").strip()
             db_write("clientes", clientes)
@@ -722,11 +773,31 @@ def register(app, auto: bool = True):
         """La demo como archivo, para adjuntarla al correo o mandarla por WhatsApp."""
         exigir_admin(request)
         c = _cliente(cid)
-        f = demo_web.AGENCIA / f"Demo {c.get('demo') or demo_web.carpeta(c['nombre'])}" / "index.html"
-        if not f.is_file():
+        d = demo_web.AGENCIA / f"Demo {c.get('demo') or demo_web.carpeta(c['nombre'])}"
+        if not (d / "index.html").is_file():
             raise HTTPException(404, "Aún no hay demo: pulsa «Crear demo»")
         nombre = f"{demo_web.carpeta(c['nombre'])} - web de ejemplo.html"
-        return FileResponse(f, media_type="text/html", filename=nombre)
+        cuerpo = demo_web.un_archivo(d, (d / "index.html").read_text(encoding="utf-8"))
+        return Response(cuerpo, media_type="text/html", headers={"Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(nombre)})
+
+    class Estilo(BaseModel):
+        estilo: str
+
+    @app.post("/api/captacion/{cid}/estilo")
+    def ruta_estilo(cid: str, body: Estilo, request: Request):
+        """Cambia el look de la demo (clasico, estudio, nautico, urbano, salon) y la regenera."""
+        exigir_admin(request)
+        if body.estilo not in demo_web.LOOKS:
+            raise HTTPException(400, "Estilo no válido")
+        with _lock:
+            clientes = db_read("clientes")
+            c = next((x for x in clientes if x.get("id") == cid), None)
+            if not c:
+                raise HTTPException(404, "No existe ese cliente")
+            c["estilo"] = body.estilo
+            c["demo"] = demo_web.generar(c)
+            db_write("clientes", clientes)
+        return {"ok": True, "marca": demo_web.marca(c["demo"])}
 
     @app.get("/app/clientes", include_in_schema=False)
     def pagina(request: Request):

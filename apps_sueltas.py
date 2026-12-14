@@ -17,6 +17,7 @@ ASSETS = {
     "caja_negocio.js": "text/javascript",
     "sede_empleo.js": "text/javascript",
     "apps_sueltas.css": "text/css",
+    "apps_marco.css": "text/css",
     "apps_sueltas.js": "text/javascript",
     "marca.css": "text/css",
     "juegos_app.js": "text/javascript",
@@ -25,7 +26,7 @@ ASSETS = {
 }
 BRANDS = {"juegos": ("ARENA", "arena"), "archivos": ("BÓVEDA", "boveda"), "caja": ("CAJA", "caja")}
 ADMIN_PAGES = {f"/app/{section}" for section in BRANDS}
-ICONS = {f"{icon}-{size}.png" for _, icon in BRANDS.values() for size in (180, 512)}
+ICONS = {f.name for f in (ROOT / "static" / "iconos").glob("*-[0-9]*.png")}  # toda la familia de iconos de Makoy Corp
 
 
 async def admin_access(request: Request, key: str, secure: bool):
@@ -50,22 +51,30 @@ async def admin_access(request: Request, key: str, secure: bool):
             response.set_cookie("makoy_key", key, max_age=3600 * 24 * 365, httponly=True,
                                 samesite="lax", secure=secure)
             return response
-        invalid = '<p role="alert">La clave de administrador no coincide.</p>'
-    return HTMLResponse(f"""<!doctype html><html lang="es"><meta charset="utf-8">
+        invalid = '<p class="error" role="alert">La clave de administrador no coincide.</p>'
+    return HTMLResponse(f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-      <meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-capable" content="yes">
+      <meta name="theme-color" content="#0b0b0c"><meta name="apple-mobile-web-app-capable" content="yes">
       <title>{name} · Makoy Corp</title>
+      <link rel="icon" href="/apple-touch-icon.png">
       <style>
-        html{{color-scheme:dark;background:#000;color:#fff;font:16px system-ui}}
-        main{{max-width:28rem;margin:auto;padding:max(32px,env(safe-area-inset-top)) 16px}}
-        form{{display:grid;gap:12px}} input,button{{min-height:44px;font:inherit}}
-      </style><main><p>Makoy Corp</p><h1>{name}</h1>
-      <p>Entra con tu clave de administrador de Makoy.</p>{invalid}
+        *{{box-sizing:border-box}}
+        body{{margin:0;min-height:100dvh;display:grid;place-items:center;
+            padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right))
+                    max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}}
+        main{{width:min(100%,28rem)}}
+        h1{{margin:.25em 0}}
+        form{{display:grid;gap:12px;margin-top:24px}}
+        input,button{{min-height:44px;font:inherit;padding:8px 12px}}
+      </style>
+      <style>{(ROOT / "marca.css").read_text(encoding="utf-8")}</style>
+      </head><body><main class="mk-card"><p class="eyebrow">Makoy Corp</p><h1>{name.title()}</h1>
+      <p class="muted">Entra con tu clave de administrador de Makoy.</p>{invalid}
       <form method="post">
         <label for="clave">Clave de acceso</label>
         <input id="clave" name="clave" type="password" maxlength="256" autocomplete="current-password" required>
-        <button>Entrar</button>
-      </form></main></html>""", status_code=401, headers={
+        <button class="primary">Entrar</button>
+      </form></main></body></html>""", status_code=401, headers={
         "Cache-Control": "no-store", "Content-Security-Policy": "form-action 'self'; frame-ancestors 'none'",
     })
 
@@ -81,7 +90,7 @@ def register(app):
         return JSONResponse({
             "id": start, "name": name, "short_name": name, "lang": "es",
             "start_url": start, "scope": start, "display": "standalone",
-            "background_color": "#000000", "theme_color": "#000000",
+            "background_color": "#0b0b0c", "theme_color": "#0b0b0c",
             "icons": [
                 {"src": f"/static/iconos/{icon}-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
                 for size in (180, 512)

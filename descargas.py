@@ -15,7 +15,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from plataforma import solo_mac_api
+
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 import mac
@@ -201,12 +203,12 @@ class GidIn(BaseModel):
 
 
 def register(app):
-    @app.get("/api/mac/descargas")
+    @app.get("/api/mac/descargas", dependencies=[Depends(solo_mac_api)])
     def ver(request: Request):
         mac._admin(request)
         return estado()
 
-    @app.post("/api/mac/descargas")
+    @app.post("/api/mac/descargas", dependencies=[Depends(solo_mac_api)])
     def anadir(body: EnlacesIn, request: Request):
         mac._admin(request)
         urls = [l.strip() for l in body.enlaces.splitlines() if l.strip()]
@@ -219,7 +221,7 @@ def register(app):
         gids = [rpc("addUri", [u]) for u in urls]
         return {"anadidos": len(gids)}
 
-    @app.post("/api/mac/descargas/pausar")
+    @app.post("/api/mac/descargas/pausar", dependencies=[Depends(solo_mac_api)])
     def pausar(body: GidIn, request: Request):
         mac._admin(request)
         if not vivo():
@@ -227,14 +229,14 @@ def register(app):
         rpc("forcePause", body.gid) if body.gid else rpc("forcePauseAll")
         return {"ok": True}
 
-    @app.post("/api/mac/descargas/reanudar")
+    @app.post("/api/mac/descargas/reanudar", dependencies=[Depends(solo_mac_api)])
     def reanudar(body: GidIn, request: Request):
         mac._admin(request)
         arrancar()
         rpc("unpause", body.gid) if body.gid else rpc("unpauseAll")
         return {"ok": True}
 
-    @app.post("/api/mac/descargas/limpiar")
+    @app.post("/api/mac/descargas/limpiar", dependencies=[Depends(solo_mac_api)])
     def limpiar(request: Request):
         """Quita de la lista las terminadas o con error (no borra ningún archivo)."""
         mac._admin(request)

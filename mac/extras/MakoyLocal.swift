@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 enum MakoyLocal {
     static let base = URL(string: "http://127.0.0.1:8765")!
@@ -50,4 +51,11 @@ enum MakoyLocal {
         let name = "Captura \(UUID().uuidString.prefix(12)).md"
         try (text + "\n").write(to: folder.appendingPathComponent(name), atomically: true, encoding: .utf8)
     }
+}
+
+
+enum MakoyAppearance {
+    static let graphite = Color(red: 11 / 255, green: 11 / 255, blue: 12 / 255)
+    static let warmWhite = Color(red: 242 / 255, green: 241 / 255, blue: 238 / 255)
+    static let orange = Color(red: 1, green: 122 / 255, blue: 69 / 255)
 }

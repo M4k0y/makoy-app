@@ -20,13 +20,15 @@ import time
 import uuid
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from plataforma import es_mac, solo_mac_api
+from perfil_app import get as perfil_get
+
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from permisos import exigir_admin as _admin
 
 CONFIG = Path.home() / "Documents" / "Makoy" / "mac.json"     # preferencias de Makoy (no rutas)
-CONFIG_EXT = Path("/Volumes/EXT/Sistema/Scripts/config.json")   # rutas del EXT: las mantiene el gestor
 RUTAS = ("ext", "bandeja", "descargas", "descargas_en_curso", "juegos", "mis_archivos", "sistema", "accesos", "scripts",
          "nxnative", "gestor_script", "gestor_log", "gestor_estado", "limpieza_log", "descargas_log", "descargas_lista",
          "aria2_sesion", "modo_juego")
@@ -56,7 +58,9 @@ def cfg():
     """DEFAULT < mac.json (preferencias) < config.json del EXT (rutas). Las rutas nunca salen de mac.json."""
     if _cfg_cache[1] and time.time() - _cfg_cache[0] < 5:
         return _cfg_cache[1]
-    c = dict(DEFAULT)
+    disco = Path(perfil_get("disco_externo"))
+    c = {k: str(disco / Path(v).relative_to("/Volumes/EXT"))
+         if isinstance(v, str) and v.startswith("/Volumes/EXT") else v for k, v in DEFAULT.items()}
     try:
         prefs = json.loads(CONFIG.read_text())
         c.update({k: v for k, v in prefs.items() if k not in RUTAS})
@@ -66,7 +70,7 @@ def cfg():
     except (OSError, ValueError):
         pass
     try:
-        ext = json.loads(CONFIG_EXT.read_text())
+        ext = json.loads((disco / "Sistema/Scripts/config.json").read_text(encoding="utf-8"))
         c.update({k: v for k, v in ext.items() if isinstance(v, str)})
     except (OSError, ValueError):
         pass
@@ -292,13 +296,14 @@ def _compilando(p: Path) -> bool:
 def register(app, server_busy=lambda: True):
     import mac_studio
     mac_studio.register(app, server_busy)
-    try:
-        for f in (Path(cfg()["ext"]) / ".makoy_tmp").glob("*"):
-            if f.is_file() and time.time() - f.stat().st_mtime > 600:
-                f.unlink()
-    except OSError:
-        pass
-    @app.get("/api/mac/estado")
+    if es_mac():
+        try:
+            for f in (Path(cfg()["ext"]) / ".makoy_tmp").glob("*"):
+                if f.is_file() and time.time() - f.stat().st_mtime > 600:
+                    f.unlink()
+        except OSError:
+            pass
+    @app.get("/api/mac/estado", dependencies=[Depends(solo_mac_api)])
     def estado(request: Request):
         _admin(request)
         c = cfg()
@@ -319,7 +324,7 @@ def register(app, server_busy=lambda: True):
                 "ext_conectado": ext_ok, "procesos": _procesos(c["procesos"], para_panel=True), "gestor_estado": est,
                 "gestor_log": log, "ahora": int(time.time())}
 
-    @app.get("/api/mac/archivos")
+    @app.get("/api/mac/archivos", dependencies=[Depends(solo_mac_api)])
     def listar(request: Request, ruta: str = "", orden: str = "nombre"):
         _admin(request)
         e, p = _ext(), _en_ext(ruta)
@@ -336,14 +341,14 @@ def register(app, server_busy=lambda: True):
         items.sort(key=lambda i: (not i["dir"], -(i[campo] or 0) if campo else 0, i["name"].lower()))
         return {"ruta": "" if p == e else str(p.relative_to(e)), "items": items[:1000], "total": len(items)}
 
-    @app.get("/api/mac/archivos/preview")
+    @app.get("/api/mac/archivos/preview", dependencies=[Depends(solo_mac_api)])
     def vista_previa(request: Request, ruta: str):
         _admin(request)
         from archivos import preview
 
         return preview(_en_ext(ruta))
 
-    @app.get("/api/mac/buscar")
+    @app.get("/api/mac/buscar", dependencies=[Depends(solo_mac_api)])
     def buscar(request: Request, q: str, ruta: str = ""):
         _admin(request)
         q = q.strip().lower()
@@ -365,7 +370,7 @@ def register(app, server_busy=lambda: True):
                 return {"items": res, "completo": False, "vistos": vistos}
         return {"items": res, "completo": True, "vistos": vistos}
 
-    @app.post("/api/mac/bandeja")
+    @app.post("/api/mac/bandeja", dependencies=[Depends(solo_mac_api)])
     def a_bandeja(body: MoverIn, request: Request):
         _admin(request)
         c, e = cfg(), _ext()
@@ -396,7 +401,7 @@ def register(app, server_busy=lambda: True):
         threading.Thread(target=_mover, args=(tid, src, dst, e), daemon=True).start()
         return TAREAS[tid]
 
-    @app.get("/api/mac/tareas")
+    @app.get("/api/mac/tareas", dependencies=[Depends(solo_mac_api)])
     def tareas(request: Request):
         _admin(request)
         corte = time.time() - 3600
@@ -404,12 +409,12 @@ def register(app, server_busy=lambda: True):
             TAREAS.pop(k, None)
         return sorted(TAREAS.values(), key=lambda t: -t["inicio"])
 
-    @app.get("/api/mac/juegos")
+    @app.get("/api/mac/juegos", dependencies=[Depends(solo_mac_api)])
     def juegos(request: Request):
         _admin(request)
         return [{"nombre": p.stem, "ruta": str(p.relative_to(_ext())), "compilando": _compilando(p)} for p in _juegos()]
 
-    @app.post("/api/mac/abrir")
+    @app.post("/api/mac/abrir", dependencies=[Depends(solo_mac_api)])
     def abrir(body: MoverIn, request: Request):
         _admin(request)
         import juegos
@@ -422,7 +427,7 @@ def register(app, server_busy=lambda: True):
         juegos.abrir_juego(p)  # Contents/MacOS/nxnative directamente (`open` falla con -1712)
         return {"ok": True}
 
-    @app.get("/api/mac/resumen")
+    @app.get("/api/mac/resumen", dependencies=[Depends(solo_mac_api)])
     def resumen(request: Request):
         """Todo lo de un vistazo (Inicio y la vista Resumen)."""
         _admin(request)
@@ -433,12 +438,12 @@ def register(app, server_busy=lambda: True):
                 "compilaciones": _compilaciones(), "modo": _modo().get("activo", False),
                 "despierto": bool(_vivo(_desp().get("pid"))), "moviendo": sum(t["estado"] == "moviendo" for t in TAREAS.values())}
 
-    @app.get("/api/mac/apps")
+    @app.get("/api/mac/apps", dependencies=[Depends(solo_mac_api)])
     def apps(request: Request):
         _admin(request)
         return [{"nombre": a, "protegida": a in PROTEGIDAS} for a in sorted(_apps_abiertas(), key=str.lower)]
 
-    @app.get("/api/mac/bandeja")
+    @app.get("/api/mac/bandeja", dependencies=[Depends(solo_mac_api)])
     def ver_bandeja(request: Request):
         _admin(request)
         b, e = Path(cfg()["bandeja"]), _ext()
@@ -446,7 +451,7 @@ def register(app, server_busy=lambda: True):
             return []
         return sorted([i for i in (_info(x, e) for x in b.iterdir() if not x.name.startswith(".")) if i], key=lambda i: -i["at"])
 
-    @app.post("/api/mac/accion")
+    @app.post("/api/mac/accion", dependencies=[Depends(solo_mac_api)])
     def accion(body: AccionIn, request: Request):
         """Lista cerrada de acciones sueltas."""
         _admin(request)
@@ -483,18 +488,18 @@ def register(app, server_busy=lambda: True):
             raise HTTPException(400, "Acción no permitida")
         return {"ok": True}
 
-    @app.get("/api/mac/modo-juego")
+    @app.get("/api/mac/modo-juego", dependencies=[Depends(solo_mac_api)])
     def modo_estado(request: Request):
         _admin(request)
         return {**_modo(), "memoria": _memoria(), "compilaciones": len(_procesos(["build_ipa_from_nsp.py"], para_panel=True))}
 
-    @app.post("/api/mac/modo-juego")
+    @app.post("/api/mac/modo-juego", dependencies=[Depends(solo_mac_api)])
     def modo(body: ModoIn, request: Request):
         _admin(request)
         d = _modo_on(body.pausar) if body.activar else _modo_off(body.reabrir)
         return {**d, "memoria": _memoria()}
 
-    @app.get("/api/mac/espacio")
+    @app.get("/api/mac/espacio", dependencies=[Depends(solo_mac_api)])
     def espacio(request: Request):
         """Carpetas de Documentos (iCloud) y lo que ocupan de verdad en el disco del Mac."""
         _admin(request)
@@ -510,7 +515,7 @@ def register(app, server_busy=lambda: True):
         out.sort(key=lambda x: -(x["local"] or 0))
         return {"carpetas": out, "bloqueado": _bloqueado()}
 
-    @app.post("/api/mac/liberar")
+    @app.post("/api/mac/liberar", dependencies=[Depends(solo_mac_api)])
     def liberar(body: MoverIn, request: Request):
         """Quita la copia local de una carpeta de Documentos: sigue en iCloud y se baja al abrirla. No borra nada."""
         _admin(request)
@@ -702,12 +707,12 @@ def _limpieza():
 
 
 def register_mas(app):
-    @app.get("/api/mac/limpieza")
+    @app.get("/api/mac/limpieza", dependencies=[Depends(solo_mac_api)])
     def limpieza(request: Request):
         _admin(request)
         return _limpieza() or {"corriendo": False, "items": [], "ultimas": []}
 
-    @app.post("/api/mac/subir")
+    @app.post("/api/mac/subir", dependencies=[Depends(solo_mac_api)])
     async def subir(request: Request, nombre: str):
         """Soltar archivos en la app: se copian a la Bandeja. Se escribe primero en una carpeta oculta del EXT
         y al final se pasa a la Bandeja de golpe, así el gestor nunca ve un archivo a medias."""

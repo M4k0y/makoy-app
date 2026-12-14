@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HOME = Path.home()
-UID = os.getuid()
+UID = os.getuid() if sys.platform == "darwin" else None
 ESTADO = HOME / "Documents/Makoy/modo_musica.json"
 LOG = HOME / "Library/Logs/makoy-modo-musica.log"
 
@@ -219,6 +219,8 @@ def estado():
 
 
 if __name__ == "__main__":
+    if sys.platform != "darwin":
+        sys.exit("Solo en Mac")
     orden = sys.argv[1] if len(sys.argv) > 1 else "estado"
     {"activar": activar, "salir": salir, "salir_silencioso": lambda: salir(silencioso=True),
      "estado": estado}.get(orden, estado)()

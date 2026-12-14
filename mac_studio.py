@@ -11,9 +11,11 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+from plataforma import solo_mac_api
 from typing import Literal
 
-from fastapi import BackgroundTasks, HTTPException, Request
+from fastapi import Depends, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel
 
 from permisos import exigir_admin
@@ -199,7 +201,7 @@ class MusicFile(BaseModel):
 
 
 def register(app, server_busy):
-    @app.get("/api/mac/studio/ecosistema")
+    @app.get("/api/mac/studio/ecosistema", dependencies=[Depends(solo_mac_api)])
     def ecosystem(request: Request):
         exigir_admin(request)
         procs = processes()
@@ -212,7 +214,7 @@ def register(app, server_busy):
                         for label in sorted(found.keys() | loaded.keys())],
         }
 
-    @app.post("/api/mac/studio/ecosistema")
+    @app.post("/api/mac/studio/ecosistema", dependencies=[Depends(solo_mac_api)])
     def service(body: Action, request: Request, background: BackgroundTasks):
         exigir_admin(request)
         restart = body.accion == "reiniciar"
@@ -261,23 +263,23 @@ def register(app, server_busy):
                 restart_agent(body.id, found, loaded)
         return {"ok": True}
 
-    @app.get("/api/mac/studio/musica")
+    @app.get("/api/mac/studio/musica", dependencies=[Depends(solo_mac_api)])
     def music(request: Request):
         exigir_admin(request)
         return recent_music()
 
-    @app.post("/api/mac/studio/musica")
+    @app.post("/api/mac/studio/musica", dependencies=[Depends(solo_mac_api)])
     def open_music(body: MusicFile, request: Request):
         exigir_admin(request)
         require("/usr/bin/open", str(music_path(body.ruta)))
         return {"ok": True}
 
-    @app.get("/api/mac/studio/repos")
+    @app.get("/api/mac/studio/repos", dependencies=[Depends(solo_mac_api)])
     def repos(request: Request):
         exigir_admin(request)
         return git_status()
 
-    @app.get("/api/mac/studio/juego")
+    @app.get("/api/mac/studio/juego", dependencies=[Depends(solo_mac_api)])
     def design(request: Request):
         exigir_admin(request)
         path = game_path() / "Docs/DISENO.md"
@@ -285,7 +287,7 @@ def register(app, server_busy):
             raise HTTPException(404, "No encuentro Docs/DISENO.md")
         return {"diseno": path.read_text(encoding="utf-8")}
 
-    @app.post("/api/mac/studio/juego/abrir")
+    @app.post("/api/mac/studio/juego/abrir", dependencies=[Depends(solo_mac_api)])
     def open_game(request: Request):
         exigir_admin(request)
         exe, root = godot(), game_path()
@@ -297,7 +299,7 @@ def register(app, server_busy):
             raise HTTPException(503, "No se pudo abrir Godot") from exc
         return {"ok": True}
 
-    @app.post("/api/mac/studio/juego/tests")
+    @app.post("/api/mac/studio/juego/tests", dependencies=[Depends(solo_mac_api)])
     def test_game(request: Request):
         exigir_admin(request)
         return game_test()

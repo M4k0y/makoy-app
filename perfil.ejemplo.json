@@ -1,0 +1,12 @@
+{
+  "nombre": "Tu nombre",
+  "edad": null,
+  "ciudad": "Tu ciudad",
+  "zona": "Tu ciudad y alrededores",
+  "lat": 40.4168, "lon": -3.7038,
+  "compis": ["Tu nombre", "Compañero 1"],
+  "presupuesto_semana": 100,
+  "zonas_captacion": ["madrid"],
+  "disco_externo": "/Volumes/EXT",
+  "url_publica": ""
+}

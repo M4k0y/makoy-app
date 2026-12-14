@@ -28,7 +28,7 @@
 
   function resumen(total, segundos) {
     if (!total) return "0 en marcha";
-    return `${total} en marcha · ${segundos ? `≈ ${tiempo(segundos)}` : "sin ETA"}`;
+    return `${total} en marcha · ${segundos ? `≈ ${tiempo(segundos)}` : "sin tiempo estimado"}`;
   }
 
   function tarea(t) {
@@ -50,10 +50,10 @@
   }
 
   function motor(grupo) {
-    const seccion = elemento("section", "", "card stack");
+    const seccion = elemento("section", "", "mk-card stack");
     const cabecera = elemento("div", "", "row");
-    cabecera.append(elemento("h2", grupo.nombre), elemento("small", resumen(grupo.total, grupo.restante), "numbers"));
-    seccion.append(cabecera, ...grupo.tareas.map(tarea));
+    cabecera.append(elemento("h2", grupo.nombre), elemento("small", resumen(grupo.total, grupo.restante), "mk-chip"));
+    seccion.append(cabecera, ...(grupo.tareas.length ? grupo.tareas.map(tarea) : [elemento("p", "Inicia un encargo en Sede para ver su progreso aquí.", "mk-empty")]));
     return seccion;
   }
 
@@ -68,7 +68,9 @@
       salida.setAttribute("aria-label", "Últimas líneas de salida");
       item.append(fila, elemento("p", orden.texto, "order-title"), salida);
     }
-    item.querySelector("small").textContent = estados[orden.estado] || orden.estado;
+    const estado = item.querySelector("small");
+    estado.textContent = estados[orden.estado] || orden.estado;
+    estado.className = "mk-chip" + (orden.estado === "hecha" ? " ok" : orden.estado === "error" ? " bad" : " accent");
     const salida = item.querySelector("pre");
     if (salida.textContent !== orden.salida) salida.textContent = orden.salida;
     salida.hidden = !orden.salida;
@@ -77,7 +79,18 @@
 
   function renderizar(datos) {
     const total = porId("total");
-    total.hidden = datos.motores.filter((grupo) => grupo.total > 0).length < 2;
+    total.hidden = false;
+    const estimadas = datos.motores.flatMap(grupo => grupo.tareas).filter(tarea => tarea.progreso != null);
+    const porcentaje = estimadas.length
+      ? Math.round(estimadas.reduce((suma, tarea) => suma + tarea.progreso, 0) / estimadas.length)
+      : null;
+    porId("total-medicion").hidden = porcentaje === null;
+    porId("total-barra").hidden = porcentaje === null;
+    if (porcentaje !== null) {
+      porId("total-pct").textContent = porcentaje + "%";
+      porId("total-barra").value = porcentaje;
+      porId("total-cobertura").textContent = `Media de ${estimadas.length} de ${datos.total} tareas con estimación`;
+    }
     porId("total-valor").textContent = resumen(datos.total, datos.restante);
     const motores = porId("motores");
     const estado = JSON.stringify(datos.motores);
@@ -89,8 +102,8 @@
     const lista = porId("ordenes");
     const previas = new Map(Array.from(lista.children, (item) => [item.dataset.id, item]));
     if (!datos.ordenes.length) {
-      if (lista.textContent !== "Todavía no hay órdenes.") {
-        lista.replaceChildren(elemento("p", "Todavía no hay órdenes.", "muted"));
+      if (lista.textContent !== "Envía una orden para verla aquí.") {
+        lista.replaceChildren(elemento("p", "Envía una orden para verla aquí.", "mk-empty"));
       }
       return;
     }
@@ -117,6 +130,7 @@
   }
 
   function mostrarAviso(mensaje) {
+    aviso.classList.toggle("error", Boolean(mensaje));
     if (aviso.textContent !== mensaje) aviso.textContent = mensaje;
   }
 
@@ -129,6 +143,7 @@
         renderizar(datos);
         mostrarAviso(datos.deteccion_disponible ? "" : "El Mac no pudo consultar los procesos.");
       } catch (error) {
+        porId("motores").querySelector(".mk-skel")?.remove();
         mostrarAviso(error.message || "No se pudo actualizar la actividad.");
       }
     })();
@@ -175,4 +190,18 @@
 
   document.addEventListener("visibilitychange", () => programarSondeo(true));
   programarSondeo(true);
+  const enlaces = [...document.querySelectorAll(".marco-nav a")];
+  function marcarSeccion() {
+    const destino = enlaces.find(enlace => enlace.hash === location.hash) || enlaces[0];
+    for (const enlace of enlaces) {
+      if (enlace === destino) enlace.setAttribute("aria-current", "location");
+      else enlace.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("hashchange", marcarSeccion);
+  marcarSeccion();
+  window.MakoyEco?.add([
+    ...enlaces.map(enlace => ({t: enlace.textContent.trim(), g: "Actividad", href: enlace.href})),
+    {t: "Redactar orden", run() { formulario.elements.texto.focus(); }},
+  ]);
 })();

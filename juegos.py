@@ -18,9 +18,11 @@ import time
 from datetime import date, datetime, time as hora, timedelta
 from functools import lru_cache
 from pathlib import Path
+
+from plataforma import es_mac, solo_mac_api
 from urllib.parse import urlencode
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
@@ -439,14 +441,15 @@ def _portada_icns(origen, mtime):
 
 
 def register(app):
-    threading.Thread(target=_contar_horas, daemon=True).start()
+    if es_mac():
+        threading.Thread(target=_contar_horas, daemon=True).start()
 
-    @app.get("/api/mac/juegos2")
+    @app.get("/api/mac/juegos2", dependencies=[Depends(solo_mac_api)])
     def lista(request: Request):
         mac._admin(request)
         return _lista()
 
-    @app.get("/api/mac/juego/portada")
+    @app.get("/api/mac/juego/portada", dependencies=[Depends(solo_mac_api)])
     def portada(request: Request, ruta: str):
         mac._admin(request)
         juego = _app(ruta)
@@ -464,12 +467,12 @@ def register(app):
         return FileResponse(Path(__file__).with_name("static") / "iconos" / "arena-512.png",
                             media_type="image/png", headers=headers)
 
-    @app.post("/api/mac/juego/abrir")
+    @app.post("/api/mac/juego/abrir", dependencies=[Depends(solo_mac_api)])
     def abrir(body: JuegoIn, request: Request):
         mac._admin(request)
         return {"ok": True, "id": abrir_juego(_app(body.ruta, body.id), body.lanzador)}
 
-    @app.post("/api/mac/juego/cerrar")
+    @app.post("/api/mac/juego/cerrar", dependencies=[Depends(solo_mac_api)])
     def cerrar(body: JuegoIn, request: Request):
         mac._admin(request)
         tid = _tid(_app(body.ruta, body.id))
@@ -479,7 +482,7 @@ def register(app):
         threading.Thread(target=_cerrar, args=(pid,), daemon=True).start()
         return {"ok": True}
 
-    @app.post("/api/mac/juego/ajustes")
+    @app.post("/api/mac/juego/ajustes", dependencies=[Depends(solo_mac_api)])
     def ajustes(body: AjustesIn, request: Request):
         mac._admin(request)
         tid = _tid(_app(body.ruta))
@@ -518,12 +521,12 @@ def register(app):
         tmp.replace(env_p)
         return {"ok": True, "ajustes": _ajustes(_leer_env(tid)), "abierto": tid in _en_marcha()}
 
-    @app.get("/api/mac/gestor")
+    @app.get("/api/mac/gestor", dependencies=[Depends(solo_mac_api)])
     def ver_gestor(request: Request):
         mac._admin(request)
         return gestor()
 
-    @app.post("/api/mac/compilacion/pausar")
+    @app.post("/api/mac/compilacion/pausar", dependencies=[Depends(solo_mac_api)])
     def pausar(request: Request):
         mac._admin(request)
         p = pausar_compilaciones()
@@ -531,7 +534,7 @@ def register(app):
             raise HTTPException(409, "No hay ninguna compilación en marcha")
         return {"pausados": len(p)}
 
-    @app.post("/api/mac/compilacion/reanudar")
+    @app.post("/api/mac/compilacion/reanudar", dependencies=[Depends(solo_mac_api)])
     def reanudar(request: Request):
         mac._admin(request)
         return {"reanudados": reanudar_compilaciones()}

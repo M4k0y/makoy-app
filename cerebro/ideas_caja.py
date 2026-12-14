@@ -1,5 +1,4 @@
 """Muro y tareas de Caja en el Markdown del Vault."""
-import fcntl
 import json
 import os
 import re
@@ -9,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from bloqueo import escribir_atomico
+from bloqueo import cerrojo_archivo, escribir_atomico
 
 RUTA = Path("Proyectos/Ganar dinero/Ideas.md")
 APRENDIZAJE = RUTA.with_name("Aprendizaje.md")
@@ -41,9 +40,9 @@ def muro(path):
 @contextmanager
 def editable(path):
     # Bloqueo común entre el servidor y launchd. El lock es local a este Mac.
-    lock_path = Path(tempfile.gettempdir()) / f"makoy-ideas-caja-{os.getuid()}.lock"
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    lock_path = (Path(tempfile.gettempdir()) / f"makoy-ideas-caja-{os.getuid()}.lock"
+                 if os.name != "nt" else path.with_suffix(".lock"))
+    with cerrojo_archivo(lock_path):
         yield leer(path)
 
 

@@ -47,15 +47,20 @@ private struct Launcher: View {
                                         Text(action.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                     }
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(7)
-                                    .background(index == state.selected ? Color.accentColor.opacity(0.20) : .clear,
-                                                in: RoundedRectangle(cornerRadius: 6))
+                                    .background(index == state.selected ? MakoyAppearance.orange.opacity(0.18) : .clear,
+                                                in: RoundedRectangle(cornerRadius: 9))
                             }.buttonStyle(.plain).id(index)
                         }
                         if results.isEmpty { Text("Sin coincidencias").foregroundStyle(.secondary).padding(7) }
                     }
                 }.onChange(of: state.selected) { _, value in reader.scrollTo(value) }
             }
-        }.padding(16).onAppear { focused = true }
+        }.padding(16)
+            .padding(.top, 22)
+            .background(.regularMaterial.opacity(0.32))
+            .foregroundStyle(MakoyAppearance.warmWhite)
+            .tint(MakoyAppearance.orange)
+            .onAppear { focused = true }
             .task(id: state.query) {
                 state.matches = []; state.selected = 0
                 let term = state.query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -305,6 +310,10 @@ final class Corp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         panel.title = title
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.backgroundColor = NSColor(MakoyAppearance.graphite)
         panel.isReleasedWhenClosed = false
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = false
@@ -379,7 +388,7 @@ final class Corp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let panel = today ?? self.panel("Tareas de hoy", width: 365, height: 450)
         today = panel
         panel.contentView = NSHostingView(rootView: VStack { ProgressView(); Text("Buscando prioridades de hoy…") }
-            .frame(maxWidth: .infinity, maxHeight: .infinity))
+            .frame(maxWidth: .infinity, maxHeight: .infinity).tint(MakoyAppearance.orange))
         if let screen = NSScreen.main {
             let frame = screen.visibleFrame
             panel.setFrameOrigin(NSPoint(x: frame.maxX - panel.frame.width - 8, y: frame.midY - panel.frame.height / 2))
@@ -392,7 +401,9 @@ final class Corp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 Text("Organizador").font(.title2.bold())
                 ScrollView { Text(result).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                 Button("Abrir Sede") { self.open(MakoyLocal.home.appendingPathComponent("Applications/Sede.app")) }
-            }.padding(18))
+            }.padding(18).padding(.top, 22)
+                .background(.regularMaterial.opacity(0.32))
+                .foregroundStyle(MakoyAppearance.warmWhite).tint(MakoyAppearance.orange))
         }
     }
 

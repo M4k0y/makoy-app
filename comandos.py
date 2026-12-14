@@ -17,7 +17,9 @@ import uuid
 import sys
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from plataforma import es_mac, solo_mac_api
+
+from fastapi import Depends, HTTPException, Request
 
 import mac
 
@@ -253,7 +255,7 @@ def recomendaciones(ultimo=None):
 
 
 def register(app):
-    @app.get("/api/mac/cmd")
+    @app.get("/api/mac/cmd", dependencies=[Depends(solo_mac_api)])
     def lista(request: Request, ultimo: str | None = None):
         mac._admin(request)
         cs = [{"id": k, "categoria": v[0], "titulo": v[1], "descripcion": v[2], "confirmar": v[4].get("confirmar"), "propio": k not in COMANDOS}
@@ -261,7 +263,7 @@ def register(app):
         activos = [r for r in RUNS.values() if r["estado"] == "corriendo"]
         return {"comandos": cs, "recomendaciones": recomendaciones(ultimo), "activos": [r["id"] for r in activos]}
 
-    @app.post("/api/mac/cmd/{cid}")
+    @app.post("/api/mac/cmd/{cid}", dependencies=[Depends(solo_mac_api)])
     def lanzar(cid: str, request: Request):
         mac._admin(request)
         c = todos().get(cid)
@@ -298,7 +300,7 @@ def register(app):
             RUNS.pop(k, None)
         return {k: v for k, v in r.items() if k != "pid"}
 
-    @app.get("/api/mac/cmd/run/{rid}")
+    @app.get("/api/mac/cmd/run/{rid}", dependencies=[Depends(solo_mac_api)])
     def ver(rid: str, request: Request, desde: int = 0):
         mac._admin(request)
         r = RUNS.get(rid)
@@ -306,12 +308,12 @@ def register(app):
             raise HTTPException(404, "Esa ejecución ya no está")
         return {**{k: v for k, v in r.items() if k not in ("pid", "salida")}, "salida": r["salida"][desde:], "total": len(r["salida"])}
 
-    @app.get("/api/mac/cmd/historial")
+    @app.get("/api/mac/cmd/historial", dependencies=[Depends(solo_mac_api)])
     def historial(request: Request):
         mac._admin(request)
         return [{k: v for k, v in r.items() if k not in ("pid", "salida")} for r in sorted(RUNS.values(), key=lambda r: -r["inicio"])[:15]]
 
-    @app.post("/api/mac/cmd/run/{rid}/parar")
+    @app.post("/api/mac/cmd/run/{rid}/parar", dependencies=[Depends(solo_mac_api)])
     def parar(rid: str, request: Request):
         mac._admin(request)
         r = RUNS.get(rid)

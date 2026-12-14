@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+import sys
 from pathlib import Path
 
 import instalador
@@ -49,6 +50,7 @@ class Base(unittest.TestCase):
         shutil.rmtree(carpeta)
         return z
 
+@unittest.skipUnless(sys.platform == "darwin", "El Instalador de EXT es una integración de macOS")
 class InstaladorTest(Base):
     def test_zip_con_plugins_vst3_y_au(self):
         p = self.src / "Pack"
@@ -154,6 +156,7 @@ class InstaladorTest(Base):
         self.assertTrue((self.d["vst3"] / "Pez.vst3").is_dir())  # (un .vst3 suelto se mueve: no queda original)
 
 
+@unittest.skipUnless(sys.platform == "darwin", "El Instalador de EXT es una integración de macOS")
 class ContrasenasTest(Base):
     """Comprimidos con contraseña: esperan, una contraseña se prueba en todos y la incorrecta se puede repetir."""
 

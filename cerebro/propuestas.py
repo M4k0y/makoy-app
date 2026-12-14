@@ -2,9 +2,8 @@
 import hashlib
 import re
 from contextlib import contextmanager
-from fcntl import flock, LOCK_EX
 
-from bloqueo import escribir_atomico
+from bloqueo import cerrojo_archivo, escribir_atomico
 
 APPS = ("Makoy", "Sede", "Arena", "Bóveda", "Dev Hub", "Cerebro", "Mac")
 FILA = re.compile(r"- \[([ xX])\] (.+?) — (.+?) — ([SML]) — tu opinión:\s*(.*)")
@@ -12,8 +11,7 @@ FILA = re.compile(r"- \[([ xX])\] (.+?) — (.+?) — ([SML]) — tu opinión:\s
 
 @contextmanager
 def cerrojo(ruta):
-    with ruta.with_suffix(".lock").open("a") as archivo:
-        flock(archivo, LOCK_EX)
+    with cerrojo_archivo(ruta.with_suffix(".lock")):
         yield
 
 

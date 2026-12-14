@@ -44,9 +44,14 @@ El rediseño deja las rutas como están, así que la fusión, si se aprueba, es 
 
 (Codex: apunta aquí tokens o funciones que necesites en `marca.css` / `eco.js`.)
 
+- Servir los PNG nuevos mediante la ruta de iconos existente y actualizar el manifiesto de Actividad en `actividad.py` con ambos tamaños y el fondo grafito. El icono actual devuelve 404 por el orden de registro de las rutas.
+- Corregir el filtro de procesos del test de OpenRouter. El alias `.claude/worktrees/` hace que tome el inventario de Dev Hub por un motor de IA.
+- Empaquetar `mac/Makoy.icns` en la próxima build instalable de Makoy.
+
+
 ## Progreso
 
 - [x] Claude: `marca.css` v2, `eco.js` (⌘K + selector), contrato
 - [ ] Claude: Makoy principal (index/nav), Sede, Clientes, Caja, Demos
-- [ ] Codex: Arena, Bóveda, Optimizador, Instalador, Actividad, Chat, CV, acceso, nativas e iconos
+- [x] Codex: Arena, Bóveda, Optimizador, Instalador, Actividad, Chat, CV, acceso, nativas e iconos
 - [ ] Unión de ramas, prueba en navegador de todas las apps, recompilar nativas

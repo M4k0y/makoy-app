@@ -1,5 +1,4 @@
 """Registro de actividad de Makoy en el Vault."""
-import fcntl
 import logging
 import sys
 from datetime import datetime
@@ -8,9 +7,11 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bloqueo import escribir_atomico
+from bloqueo import cerrojo_archivo, escribir_atomico
 
-VAULT = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro"
+from plataforma import raiz_cerebro
+
+VAULT = raiz_cerebro()
 _log = logging.getLogger(__name__)
 
 
@@ -21,8 +22,7 @@ def registrar(tipo, texto):
         if not VAULT.is_dir():
             raise FileNotFoundError(VAULT)
         ruta.parent.mkdir(exist_ok=True)
-        with ruta.with_suffix(".lock").open("a") as cerrojo:
-            fcntl.flock(cerrojo, fcntl.LOCK_EX)
+        with cerrojo_archivo(ruta.with_suffix(".lock")):
             try:
                 anterior = ruta.read_text(encoding="utf-8")
             except FileNotFoundError:

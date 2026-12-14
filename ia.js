@@ -49,7 +49,7 @@ const IA_CATS = [
     ["Ganar masa muscular", "Plan de comidas sencillo y barato para ganar masa muscular, para alguien que mide … y pesa …"],
     ["Repartir gastos", "Ayúdame a repartir estos gastos entre 3 personas de forma justa: "]]},
   {k: "negocio", l: "Negocio", admin: true, ctx: [], t: [
-    ["Propuesta a un negocio", "Escribe una propuesta corta para un negocio local de Cangas o Vigo ofreciendo web, carta digital y tarjeta NFC para reseñas de Google. El negocio: "],
+    ["Propuesta a un negocio", `Escribe una propuesta corta para un negocio local de ${window.PERFIL?.zona || "mi ciudad"} ofreciendo web, carta digital y tarjeta NFC para reseñas de Google. El negocio: `],
     ["Mensaje de contacto", "Escribe un mensaje de WhatsApp natural, sin parecer plantilla, para ofrecer mis servicios a "],
     ["Precios razonados", "Ayúdame a poner precios razonados (coste, tiempo y margen) a estos servicios: "],
     ["Responder a un cliente", "Ayúdame a responder a este cliente: "]]},

@@ -64,15 +64,41 @@ MODULES.inicio = async el => {
     ["rel", "Lanzamientos en marcha", rel.filter(r => daysTo(r.fecha) >= -7).length, "Música"],
     ["progreso", "Último peso", lastW ? `${lastW.kg} kg` : "—", lastW ? fmtDate(lastW.fecha) : "Apúntalo"]];
   el.innerHTML = `<div class="hv2">
-  <div class="hv2-hero"><div><h2>${saludo}${window.ME?.name ? ", " + esc(ME.name.split(" ")[0]) : ""}</h2><p>${fecha} · ${allSoon.length ? `${allSoon.length} cosas en tu agenda esta semana` : "Agenda despejada"}</p></div>
-    <span class="acc home-links"><button class="ghost" id="setBtn">Ajustes</button><button class="ghost" id="lanBtn">Abrir en el iPhone</button></span></div>
+  <div class="hv2-hero">
+    <svg class="ria" viewBox="0 0 760 240" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="cieloRia" x2="0" y2="1">
+          <stop stop-color="#343552"/><stop offset=".36" stop-color="#b96772"/><stop offset=".64" stop-color="#ffac69"/><stop offset="1" stop-color="#433147"/>
+        </linearGradient>
+        <radialGradient id="solRia"><stop stop-color="#ffde88"/><stop offset="1" stop-color="#ff8550" stop-opacity="0"/></radialGradient>
+      </defs>
+      <path fill="url(#cieloRia)" d="M0 0H760V240H0z"/>
+      <circle cx="548" cy="111" r="152" fill="url(#solRia)"/>
+      <circle cx="548" cy="111" r="41" fill="#fff1bc"/>
+      <path fill="#ffe2c2" opacity=".33" d="M339 81l120 -3 32 2zm248 -14 86 -4 42 2zm-80 51 84 -3 32 2z"/>
+      <path fill="#af5961" d="M0 120L360 85l52 24 33 4 52 21 24 -3 23 5 38 -9 36 2 72 -38 70 9v49H0Z"/>
+      <path fill="#713f56" d="M0 90L311 65l76 49 58 7 39 15 38 9H0ZM566 146l59 -20 21 -1 49 -20 65 -9v50Z"/>
+      <path fill="#342a42" d="M0 79L310 91l106 47 76 12H0ZM581 153l88 -22 31 -15 60 -34v71Z"/>
+      <g fill="#ffe1a3">${Array.from({length:26},(_,i) => {
+        const w = 12 + (i*37)%57;
+        return `<rect x="${548-w/2+Math.sin(i*7)*i}" y="${150+i*3}" width="${w}" height="1" opacity="${.95-i*.032}"/>`;
+      }).join("")}</g>
+      <path fill="#201e30" d="M0 112L310 128l75 29 86 13 -125 6L0 202ZM760 122l-58 16 -45 22 -61 11 164 5Z"/>
+      <path fill="#10111c" d="M0 125l346 44 71 26 97 14 67 31H0ZM760 148l-57 26 -41 6 -29 14 -56 12 -46 34h229Z"/>
+      <path fill="none" stroke="#362536" stroke-width="1.6" d="M616 72q6 -1 9 4 3 -6 11 -7m-28 15q4 -1 6 2 2 -4 7 -4"/>
+    </svg>
+    <div><time>${fecha}</time><h2>${saludo}${window.ME?.name ? ", " + esc(ME.name.split(" ")[0]) : ""}</h2>
+    <p>${allSoon.length ? `${allSoon.length} ${allSoon.length === 1 ? "evento" : "eventos"} en tu agenda esta semana` : "Agenda despejada"}</p></div>
+    <span class="acc home-links"><button class="ghost" onclick="location.href='/bienvenida'">Tu perfil</button><button class="ghost" id="setBtn">Ajustes</button><button class="ghost" id="lanBtn">Abrir en iPhone</button></span></div>
   <div class="hv2-kpis">${kpis.map(([go, l, n, e]) => `<button class="ghost hv2-k" data-go="${go}"><span>${l}</span><b>${n}</b><em>${e}</em></button>`).join("")}</div>
-  <div class="hv2-sec"><h2>Accesos</h2><small>Lo que más usas, a un toque</small></div>
+  <div class="hv2-sec"><h2>Accesos rápidos</h2></div>
   <div class="hv2-quick home-quick">${quick.map(([tab, label]) => `<button class="ghost hq" data-go="${tab}">${HQ_IC[tab] || ""}<span>${label}</span></button>`).join("")}</div>
   <div id="homeRec"></div><div id="homeProj"></div>
   <div class="hv2-sec"><h2>Tu día</h2><small>Agenda, casa, música y negocio</small></div>
   <div class="grid2">
     <div class="card" id="homeHoy" hidden></div>
+    <div class="card" id="homeMac" hidden></div>
+    <div class="card" id="homeJuego" hidden></div>
     <div class="card" id="homeInst"></div>
     <div class="card" id="homeCapt" hidden></div>
     <div class="card"><h3 style="margin:0 0 8px">Tu agenda · ${allSoon.length}</h3>
@@ -128,13 +154,15 @@ MODULES.inicio = async el => {
       const r = await (await fetch("/api/nube/liberar", {method: "POST"})).json(); toast(`Liberados ${gb(r.freed)}`); nubeShow(r); }; };
   fetch("/api/nube").then(r => r.ok && r.json()).then(n => n && nubeShow(n)).catch(() => {});
   homeHoy(el);
+  const tiene = m => !Array.isArray(window.PERFIL?.modulos) || PERFIL.modulos.includes(m);
+  if (window.ME?.role !== "friend") { if (tiene("mac")) homeMac(el); if (tiene("juegos")) homeJuego(el); }
   homeInstalador(el);
-  homeCaptacion(el);
+  if (!Array.isArray(window.PERFIL?.modulos) || PERFIL.modulos.includes("negocio")) homeCaptacion(el);
   el.querySelector("#lanBtn").onclick = async () => {
     const show = async info => {
-      if (!info.enabled) return modal(`<h3 style="margin:0">Abrir en el iPhone</h3>
+      if (!info.enabled) return modal(`<h3 style="margin:0">Abrir en iPhone</h3>
         <p>Ahora Makoy solo se abre en este Mac. Para usarla en el iPhone con la wifi de casa:</p>
-        <ol style="padding-left:18px"><li>Cierra la ventana de Terminal de Makoy.</li><li>Abre <b>Makoy iPhone.command</b> (en tu carpeta Makoy).</li><li>Si macOS pregunta si permites conexiones entrantes, dale a «Permitir».</li><li>Vuelve aquí y pulsa de nuevo «Abrir en el iPhone».</li></ol>`);
+        <ol style="padding-left:18px"><li>Cierra la ventana de Terminal de Makoy.</li><li>Abre <b>Makoy iPhone.command</b> (en tu carpeta Makoy).</li><li>Si macOS pregunta si permites conexiones entrantes, dale a «Permitir».</li><li>Vuelve aquí y pulsa de nuevo «Abrir en iPhone».</li></ol>`);
       const m = modal(`<h3 style="margin:0">Escanéalo con la cámara del iPhone</h3>
         <div style="background:#fff;border-radius:14px;padding:12px;max-width:240px;margin:16px auto"><img src="/api/qr?data=${encodeURIComponent(info.url)}" style="width:100%;display:block"></div>
         <p class="meta">El iPhone tiene que estar en la misma wifi. Después, en Safari: Compartir › «Añadir a pantalla de inicio».</p>
@@ -146,6 +174,33 @@ MODULES.inicio = async el => {
   };
   el.querySelector("#setBtn").onclick = () => formModal("Ajustes", SETTINGS_FIELDS, st, async o => { await DB.add("ajustes", {...st, ...o, id: "yo"}); go("inicio"); });
 };
+/* Tarjetas que conectan el Inicio con Optimizador y Arena (mismos anillos y portadas que esas apps) */
+const anillo = (pct, label, sub, mal) => { const r = 26, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct || 0));
+  return `<div class="hv2-ring${mal ? " mal" : ""}"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${r}" class="tr"/><circle cx="32" cy="32" r="${r}" class="va" stroke-dasharray="${c * p / 100} ${c}"/></svg><b>${Math.round(p)}%</b><span>${label}</span><small>${sub}</small></div>`; };
+async function homeMac(el) {
+  const box = el.querySelector("#homeMac"); if (!box) return;
+  try {
+    const d = (await (await fetch("/api/optimizador")).json()).diagnostico;
+    const cpu = Math.min(100, 100 * d.carga / (d.nucleos || 8)), ram = 100 - d.memoria_libre_pct, disco = d.disco ? 100 * (1 - d.disco.libre / d.disco.total) : 0;
+    box.innerHTML = `<h3 style="margin:0 0 12px">Tu Mac</h3><div class="hv2-rings">${anillo(cpu, "CPU", `carga ${String(d.carga).replace(".", ",")}`, cpu > 85)}${anillo(ram, "Memoria", `${Math.round(d.swap_mb / 1024 * 10) / 10} GB swap`, ram > 85)}${anillo(disco, "Disco", d.disco ? `${Math.round(d.disco.libre / 1e9)} GB libres` : "", disco > 90)}</div>
+      <p class="meta" style="margin:12px 0 0">Temperatura ${esc(d.termico || "—")}.</p>
+      <div class="actions"><a class="ghost" href="/app/optimizador">Abrir Optimizador</a><a class="ghost" href="/app/archivos">Bóveda</a></div>`;
+    box.hidden = false;
+  } catch {}
+}
+async function homeJuego(el) {
+  const box = el.querySelector("#homeJuego"); if (!box) return;
+  try {
+    const js = (await (await fetch("/api/mac/juegos2")).json()).filter(j => j.ultima_partida).sort((a, b) => b.ultima_partida - a.ultima_partida);
+    if (!js.length) return;
+    const j = js[0], h = s => `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
+    box.innerHTML = `<h3 style="margin:0 0 12px">Sigue jugando</h3><a class="hv2-game" href="/app/juegos">${j.portada ? `<img src="${esc(j.portada)}" alt="" loading="lazy">` : ""}<span><b>${esc(j.nombre)}</b><small>${h(j.segundos_jugados || 0)} en total · ${h(j.segundos_semana || 0)} esta semana</small></span></a>
+      ${js.slice(1, 4).map(x => `<div class="lrow" style="margin-top:6px"><span class="grow">${esc(x.nombre)}</span><small>${new Date(x.ultima_partida * 1000).toLocaleDateString("es-ES", {day: "numeric", month: "short"})}</small></div>`).join("")}
+      <div class="actions"><a class="ghost" href="/app/juegos">Abrir Arena</a><a class="ghost" href="/app/optimizador">Preparar el Mac</a></div>`;
+    box.hidden = false;
+  } catch {}
+}
+
 /* Tarjeta «Clientes para hoy»: captacion.py mete cada día negocios sin web en Caja; aquí se contactan en un toque. */
 async function homeCaptacion(el) {
   const box = el.querySelector("#homeCapt");
@@ -160,7 +215,7 @@ async function homeCaptacion(el) {
     <button class="ghost" data-est="Contactado" data-id="${esc(c.id)}">Hecho</button>
     <button class="ghost" data-est="Descartado" data-id="${esc(c.id)}">Descartar</button></div>`;
   box.innerHTML = `<h3 style="margin:0 0 4px">Clientes para hoy · ${d.hoy.length}</h3>
-    <p class="meta" style="margin:0 0 10px">Negocios de Vigo y Cangas sin web en OpenStreetMap. Mira primero si tienen web; el mensaje lo envías tú.</p>
+    <p class="meta" style="margin:0 0 10px">Negocios de ${esc(window.PERFIL?.zona || "tu zona")} sin web en OpenStreetMap. Mira primero si tienen web; el mensaje lo envías tú.</p>
     ${d.hoy.length ? `<div class="list" style="grid-template-columns:minmax(0,1fr)">${d.hoy.map(fila).join("")}</div>` : '<p class="meta">Nada para hoy. Cada día laborable a las 9:30 entran nuevos.</p>'}
     <div class="kpi" style="margin-top:10px"><div><small>Contactados</small><strong>${n.Contactado || 0}</strong></div><div><small>Interesados</small><strong>${n.Interesado || 0}</strong></div></div>
     <div class="actions"><button class="ghost" id="captMas">Traer 3 más ahora</button><a class="ghost" href="/app/clientes">Abrir Clientes</a></div>`;
@@ -360,6 +415,11 @@ addEventListener("scroll", () => $("#top").classList.toggle("scrolled", scrollY 
 /* Arranque según quién entra: Álvaro ve todo; un amigo solo su Estudio */
 async function boot() {
   try { window.ME = await (await fetch("/api/me")).json(); } catch { window.ME = {role: "admin"}; }
+  if (ME.role !== "friend" && Array.isArray(window.PERFIL?.modulos)) {   // módulos elegidos en la bienvenida
+    const MOD_SEC = {musica: "musica", estudio: "musica", contenido: "contenido", casa: "casa", lylium: "grupo", familia: "familia"};
+    for (let i = SECTIONS.length - 1; i >= 0; i--) { const m = MOD_SEC[SECTIONS[i].k]; if (m && !PERFIL.modulos.includes(m)) SECTIONS.splice(i, 1); }
+    ALL_TABS = SECTIONS.flatMap(s => s.tabs.map(t => t[0]));
+  }
   if (ME.role !== "friend") { const est = SECTIONS.find(s => s.k === "estudio"); est.tabs = est.tabs.filter(t => t[0] !== "compartidos"); ALL_TABS = SECTIONS.flatMap(s => s.tabs.map(t => t[0])); }
   if (ME.role === "friend") {
     // que la dirección lleve su clave: así «Añadir a pantalla de inicio» guarda una app que le reconoce

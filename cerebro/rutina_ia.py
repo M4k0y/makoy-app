@@ -17,25 +17,28 @@ ROOT = AQUI.resolve().parent
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
+import perfil_app
 from cerebro import ideas_caja, propuestas
 
 DIARIO = {
-    "organizador": "Lee los tableros de Sede/ y dime las 3 prioridades de hoy para Álvaro, con el primer paso de cada una.",
-    "empleo": "Propón 3 tipos de puesto y empresas de Vigo/Cangas a las que mirar hoy (almacén, logística, sonido, eventos) y qué revisar en cada una. Marca «confirmar» lo no verificado.",
-    "agencia": "Prepara el argumentario para la visita de hoy a un restaurante de Vigo: 3 objeciones típicas (precio, ya tengo web, no tengo tiempo) con respuesta breve y natural.",
+    "organizador": f"Lee los tableros de Sede/ y dime las 3 prioridades de hoy para {perfil_app.get('nombre')}, con el primer paso de cada una.",
+    "empleo": f"Propón 3 tipos de puesto y empresas de {perfil_app.get('zona')} a las que mirar hoy (almacén, logística, sonido, eventos) y qué revisar en cada una. Marca «confirmar» lo no verificado.",
+    "agencia": f"Prepara el argumentario para la visita de hoy a un restaurante de {perfil_app.get('ciudad')}: 3 objeciones típicas (precio, ya tengo web, no tengo tiempo) con respuesta breve y natural.",
     "estudio": "Dame un ejercicio de producción de 45 min en FL Studio para hoy (trap/plugg): objetivo, pasos y ajustes concretos.",
     "casa": "Menú de hoy para 3 (comida y cena), alto en proteína y barato, con cantidades en vasos/cucharadas y orden de preparación.",
     "contenido": "Una idea de vídeo vertical para hoy (música o vida independiente): gancho de 3 s, planos y texto en pantalla.",
 }
 SEMANAL = {  # 0 = lunes
     0: {"ideas-dinero": "3 ideas realistas para ganar dinero esta semana con lo que ya tiene Álvaro, con coste, tiempo y primer paso."},
-    2: {"ocio": "Planes gratuitos o baratos en Vigo para este fin de semana. Marca «confirmar» fechas y horarios."},
+    2: {"ocio": f"Planes gratuitos o baratos en {perfil_app.get('ciudad')} para este fin de semana. Marca «confirmar» fechas y horarios."},
     4: {"archivista": "Propón cómo ordenar la Bandeja y qué notas del Wiki fusionar o enlazar (lista de cambios, sin aplicarlos)."},
     6: {"memoria": "Resume en 10 líneas qué ha avanzado Álvaro esta semana según los tableros de Sede/ y qué queda pendiente."},
 }
 
 
-VAULT = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro"
+from plataforma import raiz_cerebro
+
+VAULT = raiz_cerebro()
 PLAN = VAULT / "Sede/rutina.json"  # lo reescribe el jefe cada noche: así el equipo cambia y aprende solo
 
 

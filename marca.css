@@ -1,30 +1,30 @@
 /* Makoy Corp · sistema de diseño v2 (rediseño completo, 13-12-2026).
    Fuente única de la estética de TODAS las apps: Makoy, Sede, Clientes, Caja, Arena, Bóveda, Optimizador,
    Instalador, Actividad, Chat, Demos. Se carga la última. Contrato y reglas en REDISENO.md.
-   Dirección: grafito profundo, superficies planas con filo de luz, un solo acento (naranja Makoy),
+   Dirección: grafito profundo, superficies planas con filo de luz, un solo acento (el color que elijas en Makoy),
    tipografía SF con jerarquía clara, movimiento corto y discreto. */
 :root {
   color-scheme: dark;
   /* fondo y superficies */
-  --bg: #0b0b0c;
-  --bg-2: #0f0f11;
-  --surface: #141416;
-  --surface-2: #1b1b1e;
-  --surface-3: #242427;
+  --bg: #0d0e12;
+  --bg-2: #111217;
+  --surface: #17181f;
+  --surface-2: #20212a;
+  --surface-3: #2a2b36;
   --glass: rgba(20, 20, 22, .72);
   --line: rgba(255, 255, 255, .07);
   --line-strong: rgba(255, 255, 255, .13);
   /* texto */
-  --text: #f2f1ee;
-  --muted: #a3a2a0;
-  --faint: #6f6e6c;
-  /* acento único: naranja Makoy */
-  --accent: #ff7a45;
-  --accent-2: #ffb36b;
-  --accent-ink: #1a0d06;
-  --accent-soft: rgba(255, 122, 69, .14);
-  --grad: linear-gradient(135deg, #ff9a5a 0%, #ff6a3d 100%);
-  --ink: #0b0b0c;
+  --text: #f8f6f3;
+  --muted: #b0afbb;
+  --faint: #9594a3;
+  /* acento: el de tus ajustes (eco.js lo aplica) */
+  --accent: #d6d6d8;
+  --accent-2: var(--accent);
+  --accent-ink: #111114;
+  --accent-soft: color-mix(in srgb,var(--accent) 14%,transparent);
+  --grad: var(--accent);
+  --ink: #0d0e12;
   /* estados */
   --ok: #3ddc97; --ok-soft: rgba(61, 220, 151, .13);
   --warn: #ffc94a; --warn-soft: rgba(255, 201, 74, .13);
@@ -52,12 +52,12 @@
 html { background: var(--bg) }
 body {
   background:
-    radial-gradient(1200px 420px at 50% -220px, rgba(255, 122, 69, .07), transparent 70%),
+    radial-gradient(1200px 420px at 50% -220px, color-mix(in srgb,var(--accent) 7%,transparent), transparent 70%),
     var(--bg);
   background-attachment: fixed;
   color: var(--text);
 }
-::selection { background: rgba(255, 122, 69, .32); color: #fff }
+::selection { background: color-mix(in srgb,var(--accent) 32%,transparent); color: #fff }
 * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent }
 ::-webkit-scrollbar { width: 10px; height: 10px }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 99px; border: 3px solid var(--bg) }
@@ -111,11 +111,11 @@ button, .button { font-weight: 550 }
 button:active:not(:disabled), .button:active { transform: scale(.975) }
 button.primary, .button.primary, button[aria-pressed="true"], .mk-btn-primary {
   background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 650;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 8px 20px -10px rgba(255, 122, 69, .7);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .3) inset, 0 8px 20px -10px color-mix(in srgb,var(--accent) 70%,transparent);
 }
 @media (hover: hover) {
   button.primary:hover:not(:disabled), .button.primary:hover, button[aria-pressed="true"]:hover:not(:disabled) {
-    background: #ff8b5c; border-color: transparent
+    background: color-mix(in srgb, var(--accent) 86%, #fff); border-color: transparent
   }
 }
 button.ghost, .button.ghost { background: transparent; border-color: var(--line) }

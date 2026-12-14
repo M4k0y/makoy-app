@@ -19,7 +19,9 @@ import uuid
 from collections import defaultdict
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from plataforma import solo_mac_api
+
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
 
 import mac
@@ -290,7 +292,7 @@ def ordenar_carpeta(p: Path, nombres=None):
 
 
 def register(app):
-    @app.post("/api/mac/org/analizar")
+    @app.post("/api/mac/org/analizar", dependencies=[Depends(solo_mac_api)])
     def analizar(body: AnalizarIn, request: Request):
         mac._admin(request)
         if body.donde not in raices():
@@ -304,14 +306,14 @@ def register(app):
         threading.Thread(target=_analizar, args=(aid, body.donde), daemon=True).start()
         return ESTADO
 
-    @app.post("/api/mac/org/cancelar")
+    @app.post("/api/mac/org/cancelar", dependencies=[Depends(solo_mac_api)])
     def cancelar(request: Request):
         mac._admin(request)
         if ESTADO.get("estado") == "analizando":
             ESTADO.update(estado="cancelado", id=None)
         return ESTADO
 
-    @app.get("/api/mac/org")
+    @app.get("/api/mac/org", dependencies=[Depends(solo_mac_api)])
     def ver(request: Request):
         mac._admin(request)
         try:
@@ -326,17 +328,17 @@ def register(app):
             dh = []
         return {"estado": ESTADO, "resultados": res, "deshacer": [{"id": d["id"], "carpeta": d["carpeta"], "n": len(d["movs"]), "fecha": d["fecha"]} for d in dh]}
 
-    @app.get("/api/mac/org/plan")
+    @app.get("/api/mac/org/plan", dependencies=[Depends(solo_mac_api)])
     def ver_plan(request: Request, carpeta: str):
         mac._admin(request)
         return plan(_carpeta_valida(carpeta))
 
-    @app.post("/api/mac/org/ordenar")
+    @app.post("/api/mac/org/ordenar", dependencies=[Depends(solo_mac_api)])
     def ordenar(body: CarpetaIn, request: Request):
         mac._admin(request)
         return ordenar_carpeta(_carpeta_valida(body.carpeta), body.nombres)
 
-    @app.post("/api/mac/org/deshacer")
+    @app.post("/api/mac/org/deshacer", dependencies=[Depends(solo_mac_api)])
     def deshacer(request: Request):
         mac._admin(request)
         try:

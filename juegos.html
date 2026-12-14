@@ -14,46 +14,54 @@
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <script type="module" src="/app/assets/juegos_app.js"></script>
   <style>
-    .arena main { max-width: 1440px; padding-bottom: calc(76px + env(safe-area-inset-bottom)) }
-    .arena #app-links a, .arena .eco-fab { min-height: 44px }
-    .arena .arena-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px; margin: 32px 0 0 }
-    .arena-head h1, .arena-head .eyebrow { margin: 0 }
-    .arena-head p { color: var(--muted) }
-    .arena .arena-layout { display: grid; gap: 24px; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px) }
-    .arena .game-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)) }
-    .arena .game { padding: 0; overflow: hidden }
+    @media (min-width: 901px) { .arena .marco .arena-layout { grid-template-columns: minmax(0, 1fr) minmax(230px, 275px) } }
+    .arena .game-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 204px), 1fr)) }
+    .arena .marco .game { padding: 0; overflow: hidden }
     .arena .game.active { border-color: var(--accent) }
-    .arena .game-cover { aspect-ratio: 4 / 3; background: var(--surface-2); border-radius: 0 }
+    .arena .game-cover { aspect-ratio: 16 / 10; background: var(--surface-2); border-radius: 0 }
     .arena .game-cover[src$="arena-512.png"] { object-fit: contain; padding: 24px }
     .arena .game-content { padding: 16px }
     .arena .star { display: grid; place-items: center }
     .arena .star[aria-pressed="true"] { color: var(--accent) }
     .arena .recent-grid { grid-template-columns: 1fr }
-    .arena .week-stats { display: grid; gap: 16px }
+    .arena .recent-grid article > div { flex: 1; min-width: 0 }
+    .arena .recent-grid img { width: 42px; height: 42px }
+    .arena .recent-grid button { flex: none; white-space: nowrap }
+    .arena .week-stats { display: grid; gap: 8px }
     .arena .mk-skel { min-height: 110px; grid-column: 1 / -1 }
-    .arena #notice:empty { display: none }
     .arena .mk-empty { grid-column: 1 / -1 }
-    @media (max-width: 860px) { .arena .arena-layout { grid-template-columns: 1fr } }
-  </style>
+      @media (max-width: 760px) {
+      .arena .toolbar input { flex-basis: 100% }
+      .arena .toolbar select { flex: 1 }
+    }
+</style>
+  <link rel="stylesheet" href="/app/assets/apps_marco.css">
   <link rel="stylesheet" href="/app/assets/marca.css">
   <script defer src="/eco.js"></script>
 </head>
-<body class="arena">
-  <main>
-    <nav id="app-links" aria-label="Aplicaciones de Makoy"></nav>
-    <header class="arena-head">
-      <div><p class="eyebrow">Makoy Corp</p><h1>Arena</h1><p>Tu biblioteca de juegos en el Mac.</p></div>
-      <div class="bar">
-        <a class="button ghost" href="/app/optimizador">Ir al Optimizador</a>
+<body class="arena marco-page">
+  <div class="marco">
+    <div class="marco-apps"><nav id="app-links" aria-label="Aplicaciones de Makoy"></nav></div>
+    <aside class="marco-side" aria-label="Arena">
+      <div class="marco-logo"><img src="/static/iconos/arena-180.png" width="30" height="30" alt=""><b>Arena</b></div>
+      <p class="eyebrow">Secciones</p>
+      <nav class="marco-nav" aria-label="Secciones de Arena">
+        <a href="#biblioteca" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>Biblioteca</span></a>
+        <a href="#sesiones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span>Sesiones</span></a>
+        <a href="#compilaciones"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M5.6 5.6l2.8 2.8m7.2 7.2 2.8 2.8m0-12.8-2.8 2.8m-7.2 7.2-2.8 2.8M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg><span>Compilaciones</span></a>
+      </nav>
+      <div class="marco-shortcuts"><kbd>⌘K</kbd> Apps y acciones</div>
+    </aside>
+    <main class="marco-main">
+      <header class="marco-head">
+        <div><p class="eyebrow">Makoy Corp</p><h1>Arena</h1></div>
         <button id="game-mode" class="primary" type="button" aria-pressed="false" disabled>Modo juego</button>
-      </div>
-    </header>
+      </header>
     <p id="mode-details" class="mk-chip" role="status">Consultando modo juego…</p>
     <p id="notice" role="status"></p>
-    <div class="arena-layout">
+    <div class="mk-grid marco-columns arena-layout">
       <section id="biblioteca" aria-labelledby="library-title">
-        <h2 id="library-title">Biblioteca</h2>
-        <p class="muted" id="overview" role="status">Cargando biblioteca…</p>
+        <div class="bar"><h2 id="library-title" class="grow">Biblioteca</h2><p class="muted" id="overview" role="status">Cargando biblioteca…</p></div>
         <div class="bar toolbar">
           <input class="grow" id="filter" type="search" aria-label="Filtrar juegos" placeholder="Buscar juego">
           <select id="sort" aria-label="Ordenar juegos">
@@ -65,6 +73,7 @@
         <div id="library" class="mk-grid game-grid"><div class="mk-skel" aria-hidden="true"></div></div>
       </section>
       <aside class="stack" aria-label="Sesiones y compilaciones">
+        <div id="sesiones" class="stack">
         <section id="continue" class="mk-card continue" aria-labelledby="continue-title" hidden>
           <h2 id="continue-title">Continuar jugando</h2>
           <div id="recent" class="recent-grid"></div>
@@ -73,13 +82,14 @@
         <h2 id="week-title">Esta semana</h2>
         <div id="week" class="week-stats"><p class="muted">Cargando estadísticas…</p></div>
       </section>
+        </div>
       <section id="compilaciones" class="mk-card" aria-labelledby="build-title">
         <h2 id="build-title">Compilaciones y gestor</h2>
         <div id="manager"><p class="muted">Consultando el gestor…</p></div>
       </section>
       </aside>
     </div>
-  </main>
-<script defer src="/enlaces.js"></script>
+    </main>
+  </div>
 </body>
 </html>

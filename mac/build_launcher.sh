@@ -1,16 +1,29 @@
 #!/bin/zsh
 set -eu
+
+dmg=""
+if [[ "${1:-}" == "--dmg" && $# -eq 2 ]]; then
+    dmg="${2:A}"
+elif [[ $# -ne 0 ]]; then
+    echo "Uso: $0 [--dmg ruta-absoluta.dmg]" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 
 install_dir="${MAKOY_APP_DIR:-$HOME/Applications}"
 app="$install_dir/Makoy Launcher.app"
-mkdir -p "$install_dir"
-build_dir=$(mktemp -d "$install_dir/.makoy-launcher.XXXXXX")
+if [[ -n "$dmg" ]]; then
+    [[ ! -e "$dmg" ]] || { echo "Ya existe $dmg" >&2; exit 1; }
+    build_dir=$(mktemp -d)
+else
+    mkdir -p "$install_dir"
+    build_dir=$(mktemp -d "$install_dir/.makoy-launcher.XXXXXX")
+fi
 trap 'rm -rf "$build_dir"' EXIT
 stage="$build_dir/Makoy Launcher.app"
 mkdir -p "$stage/Contents/"{MacOS,Resources}
 
-swiftc -warnings-as-errors -parse-as-library -O mac/MakoyLauncher.swift mac/Launcher*.swift -target arm64-apple-macos13.0 \
+swiftc -warnings-as-errors -parse-as-library -O mac/MakoyLauncher.swift mac/Launcher*.swift -target "$(uname -m)-apple-macos13.0" \
     -o "$stage/Contents/MacOS/MakoyLauncher"
 cat > "$stage/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -38,6 +51,15 @@ cp mac/Launcher.icns "$stage/Contents/Resources/Launcher.icns"
 plutil -lint "$stage/Contents/Info.plist"
 codesign --force --sign - "$stage"
 codesign --verify --strict "$stage"
+
+if [[ -n "$dmg" ]]; then
+    mkdir "$build_dir/imagen"
+    mv "$stage" "$build_dir/imagen/"
+    ln -s /Applications "$build_dir/imagen/Applications"
+    hdiutil create -volname "Makoy Launcher" -srcfolder "$build_dir/imagen" -format UDZO "$dmg"
+    hdiutil verify "$dmg"
+    exit
+fi
 
 if [[ -e "$app" ]]; then
     mv "$app" "$build_dir/previous.app"

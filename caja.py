@@ -26,7 +26,7 @@ PLAN_ACCIONES = (
     ('segunda-mano', 'Vender artículos propios en desuso', '20–120 € orientativos · confirmar artículos, precio y comprador', 'Elige hasta cinco artículos que puedas vender, compara precios y publica fotos en Wallapop o Vinted. Prioriza recogida en persona por Wallapop y confirma el cobro al entregar.'),
     ('conocidos', 'Ofrecer un servicio a conocidos', '15–45 € por encargo · precios propuestos', 'Escribe a cinco conocidos. Ofrece una clase corta de FL, grabar o mezclar una voz, un vídeo con la ZV1 o un arreglo básico de ordenador. Cierra alcance, hora y pago al entregar.'),
     ('restaurantes', 'Presentar la carta QR + NFC', '95 € por anticipo confirmado · pack de 190 €', 'Prueba en el móvil las demos de O Lar de Angel, A Carabela y Bodega Mondariz. Confirma horario, trayecto y quién decide. Pide cinco minutos para enseñar la carta. Confirma cómo facturar antes de cobrar el 50 %.'),
-    ('turnos', 'Buscar un turno de un día en Vigo', 'Ejemplo: 60 € brutos por 6 h a 10 €/h · confirmar tarifa y abono', 'Consulta Eurofirms, Adecco, Randstad, JOB TODAY y Jobandtalent. Pregunta por extras de eventos, montaje de sonido o mudanzas. Confirma contrato, alta, trayecto y día de pago.'),
+    ('turnos', 'Buscar un turno de un día en tu ciudad', 'Ejemplo: 60 € brutos por 6 h a 10 €/h · confirmar tarifa y abono', 'Consulta Eurofirms, Adecco, Randstad, JOB TODAY y Jobandtalent. Pregunta por extras de eventos, montaje de sonido o mudanzas. Confirma contrato, alta, trayecto y día de pago.'),
     ('marketplaces', 'Preparar Fiverr y Upwork', '0 € previstos antes del 5 · confirmar tarifas y plazos', 'Si ya hiciste lo anterior, dedica 15 minutos al borrador de arreglo móvil de Fiverr y guarda una búsqueda de encargos en Upwork.'),
 )
 

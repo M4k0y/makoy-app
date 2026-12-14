@@ -34,8 +34,6 @@
 .caja [data-reaction][aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -3px; }
 
 .caja {
-  --bg: #0b0b0c;
-  --accent: #ff7a45;
   --err: var(--bad);
   font-variant-numeric: tabular-nums;
 }

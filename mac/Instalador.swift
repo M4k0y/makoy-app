@@ -25,10 +25,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 820),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = NSColor(srgbRed: 11 / 255, green: 11 / 255, blue: 12 / 255, alpha: 1)
+        window.titleVisibility = .hidden
         window.isReleasedWhenClosed = false
         window.title = "Instalador"; window.titlebarAppearsTransparent = true
         window.minSize = NSSize(width: 390, height: 600)
-        window.contentView = web; window.center(); window.setFrameAutosaveName("Instalador")
+        let content = NSView()
+        window.contentView = content
+        content.addSubview(web)
+        web.translatesAutoresizingMaskIntoConstraints = false
+        let layout = window.contentLayoutGuide as! NSLayoutGuide
+        NSLayoutConstraint.activate([
+            web.topAnchor.constraint(equalTo: layout.topAnchor),
+            web.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+        ])
+        window.center(); window.setFrameAutosaveName("Instalador")
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         startServerIfNeeded { self.web.load(URLRequest(url: url)) }

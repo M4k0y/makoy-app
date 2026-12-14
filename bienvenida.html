@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0e12">
+<title>Bienvenida · Makoy</title>
+<style>
+:root{color-scheme:dark;--bg:#0d0e12;--s:#17181f;--s2:#20212a;--s3:#2a2b36;--l:rgba(255,255,255,.08);--l2:rgba(255,255,255,.15);--t:#f8f6f3;--m:#b0afbb;--f:#9594a3;--accent:#ffbd94;--a:var(--accent);--e:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+html{background:var(--bg);color:var(--t);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(1000px 400px at 50% -60px,color-mix(in srgb,var(--accent) 10%,transparent),transparent 70%)}
+main{width:min(640px,100%);background:var(--s);border:1px solid var(--l);border-radius:24px;padding:28px clamp(20px,4vw,36px) 24px;box-shadow:0 30px 80px -30px #000}
+.cab{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:800 19px system-ui;color:var(--accent-ink,#111114);background:var(--accent)}
+.pasos{margin-left:auto;display:flex;gap:6px}.pasos i{width:22px;height:4px;border-radius:9px;background:var(--s3);transition:background .3s}.pasos i.on{background:var(--a)}
+h1{margin:0 0 6px;font-size:clamp(24px,4vw,30px);letter-spacing:-.03em;line-height:1.1}
+.sub{margin:0 0 20px;color:var(--m)}
+section{display:none;animation:in .35s var(--e)}section.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.campo{display:grid;gap:6px;margin-bottom:14px;font-size:13px;color:var(--m);font-weight:550}
+input,textarea{font:inherit;color:var(--t);background:#111217;border:1px solid var(--l);border-radius:12px;padding:12px 13px;min-height:46px;width:100%}
+textarea{min-height:84px;resize:vertical}
+input:focus,textarea:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 15%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.chip{font:inherit;font-size:14px;color:var(--t);background:var(--s2);border:1px solid var(--l);border-radius:99px;padding:8px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:color-mix(in srgb,var(--accent) 50%,transparent);color:var(--t)}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.mod{display:grid;gap:4px;text-align:left;font:inherit;color:var(--t);background:var(--s2);border:1px solid var(--l);border-radius:16px;padding:14px;cursor:pointer;transition:border-color .18s,background .18s}
+.mod b{display:flex;align-items:center;gap:8px;font-size:15px}
+.mod small{color:var(--m);font-size:12.5px;line-height:1.35}
+.mod .ck{margin-left:auto;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--l2);display:grid;place-items:center;font-size:12px}
+.mod[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 8%,transparent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.mod[aria-pressed=true] .ck{background:var(--a);border-color:var(--a);color:var(--accent-ink,#111114)}
+.mod[aria-pressed=true] .ck::after{content:"✓";font-weight:800}
+.resumen{background:var(--s2);border:1px solid var(--l);border-radius:16px;padding:14px 16px;color:var(--m);font-size:14px}
+.resumen b{color:var(--t)}
+.pie{display:flex;align-items:center;gap:10px;margin-top:22px}
+button.b{font:inherit;font-weight:650;border:0;border-radius:12px;padding:12px 20px;min-height:46px;cursor:pointer}
+.pri{background:var(--a);color:var(--accent-ink,#111114);margin-left:auto}.sec{background:var(--s2);color:var(--t);border:1px solid var(--l)!important}
+#msg{color:var(--m);font-size:13px}#msg.err{color:#ff6b6b}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:520px){.dos{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){section{animation:none}}
+</style>
+<main>
+  <div class="cab"><div class="logo">M</div><b>Makoy</b><div class="pasos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div></div>
+  <form id="f" novalidate>
+    <section data-paso="0">
+      <h1>Hola, vamos a hacer Makoy a tu medida</h1>
+      <p class="sub">Unas preguntas rápidas. Todo se queda en tu ordenador y lo puedes cambiar cuando quieras.</p>
+      <label class="campo">¿Cómo te llamas?<input name="nombre" maxlength="40" autocomplete="given-name" required></label>
+      <div class="dos">
+        <label class="campo">¿En qué ciudad vives?<input name="ciudad" maxlength="60" autocomplete="address-level2" required></label>
+        <label class="campo">¿Cuántos años tienes? <span style="color:var(--f)">(opcional)</span><input name="edad" inputmode="numeric" maxlength="3"></label>
+      </div>
+    </section>
+    <section data-paso="1">
+      <h1>¿A qué te dedicas?</h1>
+      <p class="sub">Elige lo que encaje; así Makoy te propone cosas útiles para ti.</p>
+      <div class="chips" data-grupo="dedicacion">
+        <button type="button" class="chip">Estudio</button><button type="button" class="chip">Trabajo por cuenta ajena</button>
+        <button type="button" class="chip">Tengo un negocio</button><button type="button" class="chip">Freelance</button>
+        <button type="button" class="chip">Busco trabajo</button><button type="button" class="chip">Música</button>
+        <button type="button" class="chip">Creo contenido</button><button type="button" class="chip">Otra cosa</button>
+      </div>
+      <label class="campo">¿Qué te gustaría conseguir con Makoy?<textarea name="objetivo" maxlength="300" placeholder="Organizarme mejor, encontrar clientes, terminar mis temas…"></textarea></label>
+    </section>
+    <section data-paso="2">
+      <h1>¿Qué quieres tener en tu Makoy?</h1>
+      <p class="sub">Marca solo lo que vayas a usar. Lo demás no aparecerá (puedes activarlo después).</p>
+      <div class="mods" id="mods"></div>
+    </section>
+    <section data-paso="3">
+      <h1>Tu día a día</h1>
+      <p class="sub">Para casa, gastos y recomendaciones. Déjalo en blanco si no aplica.</p>
+      <label class="campo">¿Con quién vives? <span style="color:var(--f)">(separado por comas)</span><input name="compis" maxlength="200" placeholder="Solo yo, o: Ana, Luis"></label>
+      <div class="dos">
+        <label class="campo">Presupuesto de comida a la semana (€)<input name="presupuesto_semana" inputmode="decimal" placeholder="100"></label>
+        <label class="campo">Zona para buscar clientes<input name="zona" maxlength="80" placeholder="Tu ciudad y alrededores"></label>
+      </div>
+      <p class="sub" style="margin:4px 0 10px">¿Qué te interesa?</p>
+      <div class="chips" data-grupo="intereses">
+        <button type="button" class="chip">Tecnología</button><button type="button" class="chip">Videojuegos</button><button type="button" class="chip">Deporte</button>
+        <button type="button" class="chip">Cocina</button><button type="button" class="chip">Moda</button><button type="button" class="chip">Viajes</button>
+        <button type="button" class="chip">Coches</button><button type="button" class="chip">Cine y series</button><button type="button" class="chip">Ahorro</button>
+      </div>
+    </section>
+    <section data-paso="4">
+      <h1>¡Listo!</h1>
+      <p class="sub">Así quedará tu Makoy. Pulsa «Empezar» para entrar.</p>
+      <div class="resumen" id="resumen"></div>
+    </section>
+    <div class="pie"><button type="button" class="b sec" id="atras">Atrás</button><span id="msg" role="status"></span><button class="b pri" id="sig">Siguiente</button></div>
+  </form>
+</main>
+<script>
+const MODS = [
+  ["negocio", "Negocio", "Clientes, caja, propuestas y demos"],
+  ["musica", "Música", "Stems, mezcla, compositor y tu estudio"],
+  ["casa", "Casa", "Gastos compartidos, menú, compra y turnos"],
+  ["empleo", "Empleo", "Candidaturas y seguimiento de ofertas"],
+  ["contenido", "Contenido", "Subtítulos, voz en off y vídeos"],
+  ["ia", "Asistentes IA", "Sede con agentes, actividad y chat"],
+  ["juegos", "Juegos", "Biblioteca de juegos y modo juego"],
+  ["mac", "Herramientas del ordenador", "Archivos, instalador y optimizador"],
+  ["grupo", "Grupo", "Muro, mensajes y playlists con amigos"],
+  ["familia", "Familia", "Agenda, compra y fotos para la familia"],
+];
+const f = document.getElementById("f"), secs = [...f.querySelectorAll("section")], barras = [...document.querySelectorAll(".pasos i")];
+const msg = document.getElementById("msg"), sig = document.getElementById("sig"), atras = document.getElementById("atras");
+let paso = 0, sel = new Set(MODS.map(m => m[0]));
+document.getElementById("mods").innerHTML = MODS.map(([id, t, d]) => `<button type="button" class="mod" data-id="${id}" aria-pressed="true"><b>${t}<span class="ck"></span></b><small>${d}</small></button>`).join("");
+const pintaMods = () => document.querySelectorAll(".mod").forEach(b => b.setAttribute("aria-pressed", String(sel.has(b.dataset.id))));
+document.getElementById("mods").onclick = e => { const b = e.target.closest(".mod"); if (!b) return; sel.has(b.dataset.id) ? sel.delete(b.dataset.id) : sel.add(b.dataset.id); pintaMods(); };
+document.querySelectorAll("[data-grupo]").forEach(g => g.onclick = e => { const c = e.target.closest(".chip"); if (c) c.setAttribute("aria-pressed", String(c.getAttribute("aria-pressed") !== "true")); });
+const elegidos = g => [...document.querySelectorAll(`[data-grupo="${g}"] .chip[aria-pressed=true]`)].map(c => c.textContent);
+const marca = (g, lista) => document.querySelectorAll(`[data-grupo="${g}"] .chip`).forEach(c => c.setAttribute("aria-pressed", String((lista || []).includes(c.textContent))));
+function ir(n) {
+  paso = Math.max(0, Math.min(secs.length - 1, n));
+  secs.forEach((s, i) => s.classList.toggle("on", i === paso));
+  barras.forEach((b, i) => b.classList.toggle("on", i <= paso));
+  atras.style.visibility = paso ? "visible" : "hidden";
+  sig.textContent = paso === secs.length - 1 ? "Empezar" : "Siguiente";
+  msg.textContent = ""; msg.className = "";
+  if (paso === secs.length - 1) {
+    const d = datos(), nombres = MODS.filter(m => sel.has(m[0])).map(m => m[1]);
+    document.getElementById("resumen").innerHTML = `<p style="margin:0 0 6px"><b>${esc(d.nombre)}</b>${d.ciudad ? ` · ${esc(d.ciudad)}` : ""}</p>
+      <p style="margin:0 0 6px">${nombres.length ? "Tendrás: <b>" + nombres.map(esc).join(", ") + "</b>." : "Solo el Inicio; puedes activar partes después."}</p>
+      ${d.objetivo ? `<p style="margin:0">Objetivo: ${esc(d.objetivo)}</p>` : ""}`;
+  }
+  secs[paso].querySelector("input,textarea")?.focus();
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+function datos() {
+  const d = Object.fromEntries(new FormData(f));
+  d.modulos = [...sel]; d.dedicacion = elegidos("dedicacion").join(", "); d.intereses = elegidos("intereses");
+  d.compis = (d.compis || "").trim() || d.nombre;
+  if (!d.zona) d.zona = d.ciudad;
+  if (!d.presupuesto_semana) delete d.presupuesto_semana;
+  d.edad = d.edad ? parseInt(d.edad, 10) || null : null;
+  return d;
+}
+async function coordenadas(ciudad) {  // el tiempo y el mar se calculan solos a partir de la ciudad
+  try {
+    const r = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=es&name=" + encodeURIComponent(ciudad))).json();
+    const x = r.results?.[0]; return x ? {lat: +x.latitude.toFixed(4), lon: +x.longitude.toFixed(4)} : {};
+  } catch { return {}; }
+}
+atras.onclick = () => ir(paso - 1);
+f.onsubmit = async e => {
+  e.preventDefault();
+  if (paso === 0 && (!f.elements.nombre.value.trim() || !f.elements.ciudad.value.trim())) { msg.className = "err"; msg.textContent = "Dime al menos tu nombre y tu ciudad."; return; }
+  if (paso < secs.length - 1) return ir(paso + 1);
+  sig.disabled = true; msg.className = ""; msg.textContent = "Guardando…";
+  const d = datos(); Object.assign(d, await coordenadas(d.ciudad));
+  const r = await fetch("/api/perfil", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)}).catch(() => null);
+  if (r?.ok) location.href = "/";
+  else { sig.disabled = false; msg.className = "err"; msg.textContent = "No se ha podido guardar. Vuelve a intentarlo."; }
+};
+fetch("/api/perfil").then(r => r.json()).then(({existe, perfil: p}) => {
+  if (!existe) return ir(0);
+  for (const k of ["nombre", "ciudad", "edad", "objetivo", "zona", "presupuesto_semana"]) if (f.elements[k] && p[k] != null) f.elements[k].value = p[k];
+  f.elements.compis.value = (p.compis || []).join(", ");
+  sel = new Set(p.modulos || []); pintaMods();
+  marca("dedicacion", (p.dedicacion || "").split(", ")); marca("intereses", p.intereses);
+  ir(0);
+}).catch(() => ir(0));
+</script>
+</html>

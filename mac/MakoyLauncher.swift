@@ -47,13 +47,13 @@ private struct LauncherWindow: View {
 
 enum Palette {
     // Acento lima original + tonos de bloque (hierba, tierra, piedra).
-    static let lime = Color(red: 0.79, green: 0.96, blue: 0.53)
-    static let grass = Color(red: 0.50, green: 0.82, blue: 0.27)
-    static let grassDark = Color(red: 0.27, green: 0.52, blue: 0.15)
-    static let dirt = Color(red: 0.42, green: 0.29, blue: 0.19)
+    static let lime = Color(red: 1, green: 122 / 255, blue: 69 / 255)
+    static let grass = Color(red: 1, green: 122 / 255, blue: 69 / 255)
+    static let grassDark = Color(red: 0.36, green: 0.20, blue: 0.14)
+    static let dirt = Color(red: 0.14, green: 0.14, blue: 0.15)
     static let stone = Color(red: 0.40, green: 0.40, blue: 0.41)
-    static let muted = Color(red: 0.62, green: 0.67, blue: 0.65)
-    static let ink = Color(red: 0.047, green: 0.067, blue: 0.066)
+    static let muted = Color(red: 163 / 255, green: 162 / 255, blue: 160 / 255)
+    static let ink = Color(red: 11 / 255, green: 11 / 255, blue: 12 / 255)
     static let border = Color.white.opacity(0.10)
 }
 
@@ -193,9 +193,9 @@ private struct BlockLandscape: View {
                     let h = max(0, floor(ridge + hill + wave - 0.4))
                     let intensity = Double((x * 29 + y * 17) % 13) / 110
                     let p = point(a, b, h), r = point(a+1, b, h), q = point(a+1, b+1, h), l = point(a, b+1, h)
-                    polygon([r, q, point(a+1,b+1,h-2), point(a+1,b,h-2)], Color(red: 0.09, green: 0.23 + intensity, blue: 0.23))
-                    polygon([l, q, point(a+1,b+1,h-2), point(a,b+1,h-2)], Color(red: 0.08, green: 0.32 + intensity, blue: 0.29))
-                    polygon([p, r, q, l], Color(red: 0.13 + h * 0.017 + intensity, green: 0.36 + h * 0.039 + intensity, blue: 0.31 + h * 0.019))
+                    polygon([r, q, point(a+1,b+1,h-2), point(a+1,b,h-2)], Color(red: 0.09 + intensity, green: 0.09 + intensity, blue: 0.10 + intensity))
+                    polygon([l, q, point(a+1,b+1,h-2), point(a,b+1,h-2)], Color(red: 0.13 + intensity, green: 0.13 + intensity, blue: 0.14 + intensity))
+                    polygon([p, r, q, l], Color(red: 0.18 + h * 0.017 + intensity, green: 0.18 + h * 0.017 + intensity, blue: 0.19 + h * 0.017 + intensity))
                 }
             }
         }
@@ -395,7 +395,7 @@ struct LauncherView: View {
         VStack(alignment: .leading, spacing: 18) {
             ZStack(alignment: .bottomLeading) {
                 RoundedRectangle(cornerRadius: 21).fill(
-                    LinearGradient(colors: [Color(red: 0.075, green: 0.14, blue: 0.14), Color(red: 0.15, green: 0.28, blue: 0.24)],
+                    LinearGradient(colors: [Palette.ink, Color(red: 0.14, green: 0.14, blue: 0.15)],
                                    startPoint: .bottomLeading, endPoint: .topTrailing))
                 BlockLandscape()
                 LinearGradient(stops: [.init(color: Palette.ink.opacity(0.96), location: 0),

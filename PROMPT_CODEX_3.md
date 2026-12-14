@@ -1,0 +1,23 @@
+Tercer encargo: MAKOY PARA CUALQUIERA, en Windows y Mac. Si aún no has terminado el segundo encargo (PROMPT_CODEX_2.md), termínalo y haz commit primero.
+
+Trabaja en `~/Makoy/.claude/worktrees/codex-rediseno` (rama `codex/rediseno-apps`). Empieza con `git merge claude/apps-redesign-complete-989352`. Commits pequeños; nada de merge a main ni push; nunca añadas `.venv` a git. Claude trabaja a la vez en otras partes (abajo).
+
+## Objetivo
+Álvaro va a publicar Makoy en GitHub para que cualquiera se lo instale con SU perfil, sin datos de Álvaro, y con instaladores en Releases para **Windows (.exe) y Mac (.dmg)**. Ya existe:
+- `perfil_app.py` + `~/Documents/Makoy/perfil.json` (plantilla `perfil.ejemplo.json`): nombre, ciudad, coordenadas, compañeros, zonas, disco externo, url pública. `/yo.js` lo pasa al navegador como `window.PERFIL`. Úsalo siempre en vez de escribir datos fijos.
+- `tools/exportar_publico.py DESTINO`: crea la copia pública y FALLA si quedan datos personales. Pásalo al terminar cada bloque.
+
+## Tu parte
+1. **Makoy arranca en Windows.** Audita el código Python (todos los `*.py` y `cerebro/`) buscando dependencias de macOS: `osascript`, `open`, `pmset`, `launchctl`, `/Volumes`, `diskutil`, `hdiutil`, `pkgutil`, rutas `~/Library`, `SIGSTOP`, `ifconfig`, `codesign`, iCloud, `setiopolicy_np`, Swift… Cada función solo de Mac debe comprobar `sys.platform == "darwin"` y, en Windows, desactivarse con un mensaje claro en su página («Solo en Mac») en vez de romper. Las rutas, con `pathlib` y `Path.home()`. El servidor debe importar y servir `/`, `/sede`, `/app/clientes`, `/app/caja`, `/app/archivos` sin errores con `sys.platform` simulado a `win32` (haz un test `tests/test_windows.py` que lo compruebe parcheando `sys.platform` y `shutil.which`).
+   Puedes tocar cualquier `*.py` para esto (solo las guardas de plataforma y rutas, sin cambiar la lógica), además de tus archivos de siempre. No toques `perfil_app.py`, `tools/exportar_publico.py`, `app.py` salvo guardas de plataforma mínimas, ni los HTML/JS de Claude.
+2. **Lanzador multiplataforma** `lanzador.py`: arranca uvicorn en `127.0.0.1:8765` (LAN desactivada por defecto), abre el navegador en `http://localhost:8765`, crea `~/Documents/Makoy/` y, si no hay `perfil.json`, abre `/bienvenida` (esa página la hace Claude). Icono en la bandeja si es fácil con `pystray`; si no, sin bandeja.
+3. **Empaquetado** con PyInstaller: `empaquetado/makoy.spec` que incluya HTML/JS/CSS/iconos y las dependencias ligeras (fastapi, uvicorn, segno, pillow, pywebpush…). Las pesadas de audio (torch, demucs, basic-pitch, essentia, mlx-whisper, matchering) quedan como **opcionales**: si no están instaladas, esas herramientas muestran «Instala el paquete de audio» en vez de fallar. Separa `requirements.txt` en `requirements-base.txt` y `requirements-audio.txt` (deja `requirements.txt` incluyendo ambos).
+4. **GitHub Actions** `.github/workflows/release.yml`: al crear una etiqueta `v*`, compila en `windows-latest` (→ `Makoy-Setup-Windows.zip` con `Makoy.exe`; si puedes, instalador con Inno Setup) y en `macos-latest` (→ `Makoy-Mac.dmg` con `Makoy.app` del lanzador PyInstaller), pasa `tools/exportar_publico.py` como comprobación y sube todo a Releases con `softprops/action-gh-release`. Otro workflow `tests.yml` con los tests en Linux/Windows/Mac.
+5. **Launcher de Minecraft y Dev Hub**: el Launcher es Swift (solo Mac): prepara `mac/build_launcher.sh` para generar un `.dmg` sin rutas personales (`~`, EXT…) y un job de Actions en macOS que lo publique. Dev Hub vive en otro repo (`~/Developer` o `gh repo view M4k0y/devhub`): mira de qué está hecho y deja en `REDISENO_CODEX.md` el plan concreto para su release en Windows y Mac (no lo publiques).
+6. **README.md público**: qué es Makoy, capturas, «Instalar en Windows», «Instalar en Mac», «Desde el código» (`pip install -r requirements-base.txt`, `python lanzador.py`), «Tu perfil» (perfil.json / bienvenida), qué funciones son solo de Mac y qué necesita el paquete de audio. Sin el nombre de Álvaro ni sus datos.
+
+## De Claude (no lo hagas tú)
+Página de bienvenida y ajustes de perfil (`/bienvenida`), limpieza de textos personales en las apps de Claude, el exportador, la revisión de los otros repos públicos y la subida final a GitHub.
+
+## Comprobación y entrega
+Tests de Python y JS en verde; `tests/test_windows.py` en verde; `tools/exportar_publico.py /tmp/makoy-publico` en verde; PyInstaller construye en este Mac (`pyinstaller empaquetado/makoy.spec`) y el ejecutable arranca y sirve `/`. Explica en `REDISENO_CODEX.md` qué funciona en Windows, qué queda solo para Mac y cómo se publica una versión (`git tag v1.0.0 && git push --tags`, que hará Claude con el visto bueno de Álvaro).

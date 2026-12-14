@@ -14,7 +14,12 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-VAULT = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro"
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from plataforma import raiz_cerebro
+
+VAULT = raiz_cerebro()
 API = "https://openrouter.ai/api/v1"
 # trabajador → (modelo preferido, carpeta de Output, tablero)
 EQUIPO = {

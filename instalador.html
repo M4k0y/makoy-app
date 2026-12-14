@@ -3,69 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#0b0b0c">
   <title>Instalador · Makoy Corp</title>
+  <link rel="icon" href="/static/iconos/instalador-180.png">
+  <link rel="apple-touch-icon" href="/static/iconos/instalador-180.png">
   <link rel="stylesheet" href="/app/assets/apps_sueltas.css">
   <style>
-    #zona { display: grid; place-items: center; text-align: center; min-height: 220px; margin-top: 16px; padding: 24px;
+    .installer .tarjeta header { flex-wrap: wrap }
+    .installer .tarjeta .estado { white-space: normal }
+    .installer #zona svg { color: var(--accent) }
+    #zona { display: grid; place-items: center; text-align: center; min-height: 142px; margin-top: 8px; padding: 14px;
             border: 1.5px dashed var(--line); border-radius: 20px; transition: border-color .15s, background-color .15s; cursor: pointer }
-    #zona.encima { border-color: var(--text); background: #0b0b0b }
+    #zona.encima { border-color: var(--text); background: var(--accent-soft) }
     #zona b { display: block; font-size: 1.4rem; letter-spacing: -.02em }
     .item { padding: 14px 0; border-top: 1px solid var(--line) }
     .item p { margin: 3px 0 0; color: var(--muted); font-size: .9rem }
-    .item .ok { color: #8fe3a5 } .item .mal { color: #ffb86b }
-    .barra { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; margin-top: 8px }
-    .barra i { display: block; height: 100%; background: var(--text); border-radius: 99px; transition: width .6s ease }
-    .barra i.indef { width: 30% !important; animation: indef 1.4s ease-in-out infinite }
-    @keyframes indef { from { transform: translateX(-100%) } to { transform: translateX(340%) } }
+    .item .ok { color: var(--ok) } .item .mal { color: var(--warn) }
     .pend { display: grid; gap: 12px; margin-top: 14px }
     .tarjeta { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: grid; gap: 8px }
     .tarjeta header { display: flex; gap: 12px; align-items: center }
-    .tarjeta .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: #1a1a1a; font-size: 1.2rem; flex: none }
+    .tarjeta .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); font-size: 1.2rem; flex: none }
     .tarjeta h3 { margin: 0; font-size: 1rem; letter-spacing: -.01em }
     .tarjeta small { color: var(--muted) }
     .tarjeta ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: .9rem }
     .tarjeta .estado { font-size: .78rem; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: auto; white-space: nowrap }
-    .tarjeta .estado.abierto { color: #8fc7ff; border-color: #2d4a66 }
-    .tarjeta .estado.revisar { color: #ffb86b; border-color: #6b4a22 }
+    .tarjeta .estado.abierto { color: var(--accent-2); border-color: var(--accent-soft) }
+    .tarjeta .estado.revisar { color: var(--warn); border-color: var(--warn-soft) }
     .extras { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 8px }
     .extra { display: flex; gap: 8px; align-items: center; flex-wrap: wrap }
     .extra .grow { flex: 1; min-width: 160px; overflow-wrap: anywhere }
     .extra small { color: var(--muted) }
-    .extra button { min-height: 34px; padding: 4px 10px; font-size: .85rem }
-    .ico-p { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #1a1a1a }
+    .extra button { min-height: 44px; padding: 4px 10px; font-size: .85rem }
+    .ico-p { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--surface-2) }
     .espera form { margin-top: 8px }
     .espera input { flex: 1; min-width: 160px }
-    .olvidar { background: none; border: 0; padding: 0; min-height: 0; color: var(--muted); text-decoration: underline; cursor: pointer }
-    code { padding: 2px 6px; background: #000; border: 1px solid var(--line); border-radius: 6px; user-select: all }
-  </style>
-  <link rel="stylesheet" href="/app/assets/marca.css">
+    .olvidar { background: none; border: 0; padding: 0; min-height: 44px; color: var(--muted); text-decoration: underline; cursor: pointer }
+    code { padding: 2px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; user-select: all }
+</style>
   <script type="module" src="/app/instalador/app.js"></script>
+  <link rel="stylesheet" href="/app/assets/apps_marco.css">
+  <link rel="stylesheet" href="/app/assets/marca.css">
+  <script defer src="/eco.js"></script>
 </head>
-<body>
-  <main>
-    <header class="masthead">
-      <div><p class="brand">Makoy Corp</p><h1>Instalador</h1></div>
-    </header>
+<body class="installer marco-page">
+  <div class="marco">
+    <div class="marco-apps"><nav id="app-links" aria-label="Aplicaciones de Makoy"></nav></div>
+    <aside class="marco-side" aria-label="Instalador">
+      <div class="marco-logo"><img src="/static/iconos/instalador-180.png" width="30" height="30" alt=""><b>Instalador</b></div>
+      <p class="eyebrow">Secciones</p>
+      <nav class="marco-nav" aria-label="Secciones de Instalador">
+        <a href="#subir" aria-current="location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 17v4h16v-4"/></svg><span>Subir</span></a>
+        <a href="#cola-panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Cola</span></a>
+        <a href="#historial"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg><span>Historial</span></a>
+        <a href="#claves"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3m-4 4v2"/></svg><span>Contraseñas</span></a>
+      </nav>
+      <div class="marco-shortcuts"><kbd>⌘K</kbd> Apps y acciones</div>
+    </aside>
+    <main class="marco-main">
+      <header class="marco-head">
+        <div><p class="eyebrow">Makoy Corp</p><h1>Instalador</h1></div>
+        <button type="button" class="primary" id="elegir">Elegir archivos</button>
+      </header>
     <p id="notice" role="status"></p>
-    <div class="stack">
-      <section class="panel" aria-labelledby="sol-t">
-        <h2 id="sol-t">Suelta y listo</h2>
+    <p id="estado-conexion" class="error" role="status" hidden></p>
+    <div class="mk-grid marco-columns">
+      <section id="subir" class="mk-card" aria-labelledby="sol-t">
+        <h2 id="sol-t">Añadir a la cola</h2>
         <label id="zona">
           <input id="archivo" type="file" multiple hidden>
-          <span><b>Suelta aquí apps, plugins, dmg, pkg, zip o rar</b><span class="muted">Se descomprime, se instala en su sitio del EXT y se limpia solo.</span></span>
+          <span><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/></svg><b>Suelta aquí apps, plugins, dmg, pkg, zip o rar</b><span class="muted">Se descomprime, se instala en su sitio del EXT y se limpia solo.</span></span>
         </label>
-        <p class="muted">También puedes arrastrarlos a la carpeta <code id="carpeta">EXT/Instalar</code> desde el Finder (acceso en «★ Accesos»): lo instala en unos segundos y, si sale bien, manda el original a la Papelera.</p>
+        <p class="muted">Desde Finder, usa <code id="carpeta">EXT/Instalar</code>.</p>
         <p class="muted">Apps → EXT/Sistema/Aplicaciones · Plugins VST3/AU/VST/CLAP → la carpeta de plugins del EXT que ven FL y Ableton · Juegos → Bandeja · Kits de sonidos → KITS. Si había una versión anterior, va a la Papelera.</p>
       </section>
-      <section class="panel" id="pend-panel" aria-labelledby="pend-t" hidden>
+      <div class="stack">
+        <section class="mk-card" id="cola-panel" aria-labelledby="cola-t">
+          <h2 id="cola-t">Cola de instalación</h2>
+          <div id="cola"><div class="mk-skel" role="status" aria-label="Cargando cola"></div></div>
+        </section>
+      <section class="mk-card" id="pend-panel" aria-labelledby="pend-t" hidden>
         <h2 id="pend-t">Por instalar</h2>
         <p class="muted">Estos piden la contraseña del Mac, así que los haces tú, de uno en uno y cuando quieras. Al cerrar el instalador
           compruebo qué ha dejado, lo paso a su sitio del EXT y borro el instalador.</p>
         <div id="pend" class="pend"></div>
       </section>
-      <section class="panel" id="claves" aria-labelledby="clave-t" hidden>
-        <div class="bar"><h2 id="clave-t" class="grow">Necesitan contraseña</h2>
+      <section class="mk-card" id="claves" aria-labelledby="clave-t">
+        <h2 id="clave-t">Contraseñas</h2>
+        <p id="claves-vacias" class="mk-empty">Los archivos que pidan contraseña aparecerán aquí.</p>
+        <div id="claves-contenido" hidden>
+        <div class="bar">
           <label class="muted"><input id="ver-claves" type="checkbox"> Mostrar</label></div>
         <p class="muted">Si varios comparten contraseña, escríbela una vez: se prueba en todos. Las que funcionan se recuerdan
           (hasta que se reinicie Makoy) y se prueban solas en los siguientes.</p>
@@ -75,12 +101,15 @@
         </form>
         <div id="esperan"></div>
         <p id="recordadas" class="muted"></p>
+        </div>
       </section>
-      <section class="panel" aria-labelledby="hist-t">
-        <h2 id="hist-t">Instalado</h2>
-        <div id="hist"><p class="muted">Cargando…</p></div>
-      </section>
+        <section class="mk-card" id="historial" aria-labelledby="hist-t">
+          <h2 id="hist-t">Historial</h2>
+          <div id="hist"><div class="mk-skel" role="status" aria-label="Cargando historial"></div></div>
+        </section>
+      </div>
     </div>
-  </main>
+    </main>
+  </div>
 </body>
 </html>

@@ -39,24 +39,64 @@
     return html.replace(/\u0000(\d+)\u0000/g, (_, i) => bloques[+i]);
   }
 
-  function pintarLista() {
-    $("lista").innerHTML = "";
-    for (const c of chats) {
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "chat" + (actual && c.id === actual.id ? " activo" : "");
-      b.innerHTML = `<span>${esc(c.titulo || "Chat")}</span><i class="x" title="Borrar" role="button">✕</i>`;
-      b.onclick = (e) => {
-        if (e.target.classList.contains("x")) return borrar(c);
-        abrir(c); document.body.classList.remove("menu");
-      };
-      $("lista").append(b);
+  const icono = trazo => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${trazo}"/></svg>`;
+
+  const enlaces = [...document.querySelectorAll(".marco-nav a")];
+
+  function mostrarSeccion() {
+    const destino = enlaces.find(enlace => enlace.hash === location.hash) || enlaces[0];
+    for (const enlace of enlaces) {
+      const activa = enlace === destino;
+      $(enlace.hash.slice(1)).hidden = !activa;
+      if (activa) enlace.setAttribute("aria-current", "location");
+      else enlace.removeAttribute("aria-current");
     }
+  }
+
+  function volverAMensajes() {
+    if (location.hash !== "#mensajes") history.pushState(null, "", "#mensajes");
+    mostrarSeccion();
+  }
+
+  window.addEventListener("hashchange", mostrarSeccion);
+  mostrarSeccion();
+
+  function pintarLista() {
+    const lista = $("lista");
+    lista.replaceChildren();
+    for (const c of chats) {
+      const row = document.createElement("div");
+      row.className = "chat-row";
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chat ghost";
+      b.classList.toggle("activo", actual && c.id === actual.id);
+      b.textContent = c.titulo || "Chat";
+      b.onclick = () => { volverAMensajes(); abrir(c); };
+      const quitar = document.createElement("button");
+      quitar.type = "button";
+      quitar.className = "x danger";
+      quitar.setAttribute("aria-label", `Borrar ${b.textContent}`);
+      quitar.innerHTML = icono("m6 6 12 12M18 6 6 18");
+      quitar.onclick = () => borrar(c).catch(error => mostrarError(error.message));
+      row.append(b, quitar);
+      lista.append(row);
+    }
+    if (!chats.length) lista.innerHTML = '<p class="mk-empty">Crea un chat para guardar tu primera conversación.</p>';
+  }
+
+  function mostrarError(mensaje) {
+    const error = document.createElement("p");
+    error.className = "error";
+    error.setAttribute("role", "alert");
+    error.textContent = mensaje;
+    col.append(error);
   }
 
   function pintar() {
     col.innerHTML = "";
     if (!actual.mensajes.length) {
-      col.innerHTML = `<div class="vacio"><h1>¿En qué te ayudo?</h1><p>Gemma 4 31B sin censura, a través de AI Horde.</p></div>`;
+      col.innerHTML = `<div class="mk-empty vacio"><h2>Empieza una conversación</h2><p>Elige un modelo y escribe tu primer mensaje.</p></div>`;
     }
     actual.mensajes.forEach((m, i) => {
       const d = document.createElement("div");
@@ -65,7 +105,7 @@
         d.innerHTML = md(m.texto);
         const a = document.createElement("div"); a.className = "acciones";
         a.innerHTML = `<button type="button" data-a="copiar">Copiar</button>` + (i === actual.mensajes.length - 1 ? `<button type="button" data-a="otra">Otra respuesta</button>` : "") +
-          (m.modelo ? `<button type="button" disabled>${esc(m.modelo.split("/").pop())}</button>` : "");
+          (m.modelo ? `<span class="mk-chip">${esc(m.modelo.split("/").pop())}</span>` : "");
         a.onclick = (e) => {
           const q = e.target.dataset.a;
           if (q === "copiar") navigator.clipboard.writeText(m.texto).then(() => { e.target.textContent = "Copiado"; setTimeout(() => e.target.textContent = "Copiar", 1200); });
@@ -109,13 +149,13 @@
   function estadoEspera(t) {
     let e = col.querySelector(".espera");
     if (!e) { e = document.createElement("div"); e.className = "espera"; col.append(e); }
-    e.innerHTML = `<span class="punto"></span>${esc(t)}`;
+    e.innerHTML = `<span class="mk-skel" aria-hidden="true"></span>${esc(t)}`;
     hilo.scrollTop = hilo.scrollHeight;
   }
 
   function modoBoton() {
     boton.classList.toggle("parar", !!pidiendo);
-    boton.textContent = pidiendo ? "■" : "↑";
+    boton.innerHTML = icono(pidiendo ? "M7 7h10v10H7z" : "M12 19V5m-6 6 6-6 6 6");
     boton.setAttribute("aria-label", pidiendo ? "Parar" : "Enviar");
     boton.disabled = !pidiendo && !texto.value.trim();
   }
@@ -164,7 +204,7 @@
     e.preventDefault();
     if (pidiendo) return parar();
     const t = texto.value.trim();
-    if (!t) return;
+    if (!t || !actual) return;
     if (!actual.mensajes.length) actual.titulo = t.slice(0, 48);
     actual.mensajes.push({ rol: "user", texto: t });
     texto.value = ""; texto.style.height = "";
@@ -174,11 +214,9 @@
   texto.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("form").requestSubmit(); }
   });
-  $("nuevo").onclick = () => { nuevo(); document.body.classList.remove("menu"); };
-  $("menu").onclick = () => document.body.classList.toggle("menu");
-  $("ajustes").onclick = () => $("instr").classList.toggle("abierto");
-  selModelo.onchange = () => { actual.modelo = selModelo.value; };
-  sistema.onchange = () => { actual.sistema = sistema.value.trim(); guardar(); };
+  $("nuevo").onclick = () => { volverAMensajes(); nuevo(); };
+  selModelo.onchange = () => { if (actual) actual.modelo = selModelo.value; };
+  sistema.onchange = () => { if (actual) { actual.sistema = sistema.value.trim(); guardar(); } };
 
   async function cargarModelos() {
     try {
@@ -190,20 +228,30 @@
         if (!m.maquinas) continue;
         const o = document.createElement("option");
         o.value = m.nombre;
-        o.textContent = `${m.sin_censura ? "🔓 " : ""}${m.corto} · ${m.maquinas} máq.${m.espera > 60 ? " · ~" + Math.round(m.espera / 60) + " min" : ""}`;
+        o.textContent = `${m.corto}${m.sin_censura ? " (sin filtro)" : ""} · ${m.maquinas} máq.${m.espera > 60 ? " · ~" + Math.round(m.espera / 60) + " min" : ""}`;
         selModelo.append(o);
       }
       selModelo.value = (actual && actual.modelo) || prev || defecto;
       if (!selModelo.value) selModelo.selectedIndex = 0;
       if (d.anonimo) $("pie").innerHTML += " Sin clave propia vas con prioridad baja.";
     } catch (e) {
+      $("modelos-error").textContent = "No se pudo consultar la lista. Puedes probar el modelo predeterminado.";
+      $("modelos-error").hidden = false;
       selModelo.innerHTML = `<option value="${esc(defecto || "koboldcpp/gemma-4-31B-it-heretic")}">gemma-4-31B-it-heretic</option>`;
     }
   }
 
   (async () => {
     await cargarModelos();
-    try { chats = await api("/api/horde/chats"); } catch { chats = []; }
+    let errorLista;
+    try { chats = await api("/api/horde/chats"); } catch (error) { errorLista = error; }
     nuevo();
+    modoBoton();
+    if (errorLista) mostrarError("No se pudieron cargar las conversaciones. " + errorLista.message);
   })();
+  window.MakoyEco?.add([
+    ...enlaces.map(enlace => ({t: enlace.textContent.trim(), g: "Chat", href: enlace.href})),
+    {t: "Nuevo chat", g: "Chat", run() { $("nuevo").click(); }},
+    {t: "Elegir modelo", g: "Chat", run() { volverAMensajes(); selModelo.focus(); }},
+  ]);
 })();

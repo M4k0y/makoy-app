@@ -10,29 +10,36 @@ function aviso(texto, error = false) {
 }
 
 function pintar(d) {
-  if (!d.ext) aviso("El disco EXT no está conectado: conéctalo para instalar.", true);
+  const conexion = $("estado-conexion");
+  conexion.hidden = Boolean(d.ext);
+  conexion.textContent = d.ext ? "" : "El disco EXT está desconectado. Conéctalo para instalar.";
   $("carpeta").textContent = corto(d.carpeta);
   const h = d.historial || [];
   const cola = d.cola || [];
   const pr = d.progreso;
   const barra = pr ? `<p>${esc(pr.fase)}${pr.pct != null ? ` · ${pr.pct}%` : "…"}</p>
-    <div class="barra"><i style="width:${pr.pct ?? 100}%" class="${pr.pct == null ? "indef" : ""}"></i></div>` : "";
-  $("hist").innerHTML = (d.en_curso ? `<div class="item"><b>Instalando ${esc(d.en_curso)}</b>${barra}</div>` : "") +
-    (cola.length ? `<div class="item"><b>En cola (${cola.length})</b>${cola.map((n, i) => `<p>${i + 1}. ${esc(n)}</p>`).join("")}</div>` : "") +
+    <progress max="100" ${pr.pct == null ? "" : `value="${Number(pr.pct)}"`} aria-label="Progreso de instalación"></progress>` : "";
+  $("cola").innerHTML = (d.en_curso || cola.length)
+    ? `<div class="mk-stat"><b>${cola.length}</b><span>En espera</span></div>`
+      + (d.en_curso ? `<div class="item"><b>Instalando ${esc(d.en_curso)}</b>${barra}</div>` : "")
+      + (cola.length ? `<ol>${cola.map(n => `<li>${esc(n)}</li>`).join("")}</ol>` : "")
+    : '<p class="mk-empty">Suelta un archivo para empezar una instalación.</p>';
+  $("hist").innerHTML =
     (h.length ? h.map((r) => `<div class="item">
-      <b class="${r.ok ? "ok" : "mal"}">${r.ok ? "✓" : "✗"}</b> <b>${esc(r.archivo)}</b>
+      <span class="mk-chip ${r.ok ? "ok" : "bad"}">${r.ok ? "Instalado" : "Error"}</span> <b>${esc(r.archivo)}</b>
       <span class="muted"> · ${new Date(r.fecha * 1000).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</span>
       ${r.instalado.map((x) => `<p>${esc(x.tipo)}: ${esc(x.nombre)}${x.destino ? ` → ${esc(corto(x.destino))}` : ""}</p>`).join("")}
       ${(r.avisos || []).map((x) => `<p class="mal">${esc(x)}</p>`).join("")}
       ${r.error ? `<p class="mal">${esc(r.error)}</p>` : ""}
-    </div>`).join("") : `<p class="muted">Aún no has instalado nada.</p>`);
+    </div>`).join("") : `<p class="mk-empty">Las instalaciones completadas aparecerán aquí.</p>`);
 }
 
 // ---- contraseñas: la lista solo se repinta si cambia, para no borrar lo que estás escribiendo
 let firmaEspera = "";
 
 function pintarEspera(lista, recordadas, siete) {
-  $("claves").hidden = !lista.length;
+  $("claves-contenido").hidden = !lista.length;
+  $("claves-vacias").hidden = Boolean(lista.length);
   $("recordadas").innerHTML = recordadas
     ? `Contraseñas recordadas: ${recordadas}. <button type="button" class="olvidar" id="olvidar">Olvidarlas</button>` : "";
   const firma = JSON.stringify([lista, siete]);
@@ -53,7 +60,7 @@ function pintarEspera(lista, recordadas, siete) {
           <input class="clave" type="password" data-id="${esc(t.id)}" placeholder="${mal ? "Vuelve a escribirla" : "Contraseña de este"}"
             aria-label="Contraseña de ${esc(t.nombre)}" autocomplete="off" spellcheck="false">
           <button type="submit">Probar</button>
-          <button type="button" data-quitar="${esc(t.id)}">Quitar</button>
+          <button class="danger" type="button" data-quitar="${esc(t.id)}">Quitar</button>
         </form>
       </div>`;
     }).join("");
@@ -108,7 +115,9 @@ $("recordadas").addEventListener("click", async (e) => {
 });
 $("ver-claves").addEventListener("change", verClaves);
 
-const ICONOS = { instalador: "📦", plugin: "🎛️", lee: "📄", sonido: "🎵", comprimido: "🗜️", carpeta: "📁", archivo: "📄" };
+const icono = (trazo) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${trazo}"/></svg>`;
+const caja = icono("M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4m-9 4v10");
+const archivo = icono("M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6");
 const QUE = { instalador: "otro instalador: puede que también haga falta", plugin: "plugin", lee: "instrucciones: léelas antes",
   sonido: "presets o sonidos", comprimido: "comprimido", carpeta: "carpeta", archivo: "archivo" };
 // ---- «Por instalar»: tarjetas con dónde va cada cosa y un botón por instalador
@@ -121,12 +130,12 @@ function pintarPend(lista) {
   const abierto = lista.find((x) => x.estado === "abierto");
   const etiqueta = { listo: "Listo para instalar", abierto: "Instalando… ciérralo al terminar", revisar: "No he visto nada nuevo" };
   $("pend").innerHTML = lista.map((x) => `<article class="tarjeta">
-    <header><span class="ico" aria-hidden="true">${x.tipo === "pkg" ? "📦" : "💿"}</span>
+    <header><span class="ico" aria-hidden="true">${caja}</span>
       <div><h3>${esc(x.nombre)}</h3><small>de ${esc(x.origen || "una descarga")}</small></div>
-      <span class="estado ${esc(x.estado)}">${esc(etiqueta[x.estado] || x.estado)}</span></header>
+      <span class="mk-chip estado ${esc(x.estado)}">${esc(etiqueta[x.estado] || x.estado)}</span></header>
     <ul>${(x.donde || []).map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
     ${(x.extras || []).length ? `<div class="extras"><small>También venía${x.extras.length > 1 ? "n" : ""} con él:</small>
-      ${x.extras.map((e) => `<div class="extra"><span class="ico-p" aria-hidden="true">${ICONOS[e.clase] || "📄"}</span>
+      ${x.extras.map((e) => `<div class="extra"><span class="ico-p" aria-hidden="true">${archivo}</span>
         <span class="grow">${esc(e.nombre)}<small> · ${esc(QUE[e.clase] || "Archivo")}</small></span>
         <button data-extra="abrir" data-id="${esc(x.id)}" data-n="${esc(e.nombre)}">Abrir</button>
         <button data-extra="finder" data-id="${esc(x.id)}" data-n="${esc(e.nombre)}" title="Lo enseña seleccionado en el Finder para que lo arrastres">Mostrar en Finder</button></div>`).join("")}</div>` : ""}
@@ -134,7 +143,7 @@ function pintarPend(lista) {
     <div class="bar">
       ${x.estado === "abierto" ? "" : `<button class="primary" data-pend="abrir" data-id="${esc(x.id)}" ${abierto ? "disabled" : ""}>${x.estado === "revisar" ? "Abrir otra vez" : "Instalar"}</button>`}
       <button data-pend="listo" data-id="${esc(x.id)}">Ya está</button>
-      <button data-pend="quitar" data-id="${esc(x.id)}">Quitar</button>
+      <button class="danger" data-pend="quitar" data-id="${esc(x.id)}">Quitar</button>
     </div></article>`).join("");
 }
 
@@ -154,12 +163,22 @@ $("pend").addEventListener("click", async (e) => {
 async function cargar() {
   try {
     const r = await fetch("/api/instalador");
-    if (!r.ok) return;
-    const d = await r.json();
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 501) {
+        $("elegir").disabled = true;
+        $("archivo").disabled = true;
+      }
+      throw new Error(d.detail || `Error ${r.status}`);
+    }
     pintar(d);
     pintarEspera(d.esperan || [], d.claves_recordadas || 0, d.siete !== false);
     pintarPend(d.pendientes || []);
-  } catch { /* sin conexión: se reintenta */ }
+  } catch (e) {
+    const conexion = $("estado-conexion");
+    conexion.textContent = "No se pudo consultar la cola. " + e.message;
+    conexion.hidden = false;
+  }
 }
 
 // Las subidas van de una en una (varios rar a la vez saturaban el disco); luego el servidor los instala en cola
@@ -195,6 +214,7 @@ for (const ev of ["dragenter", "dragover"]) zona.addEventListener(ev, (e) => { e
 for (const ev of ["dragleave", "drop"]) zona.addEventListener(ev, () => zona.classList.remove("encima"));
 zona.addEventListener("drop", (e) => {
   e.preventDefault();
+  if ($("archivo").disabled) return;
   const fs = [...e.dataTransfer.files];
   if (fs.some((f) => !f.type && f.size % 4096 === 0 && /\.(app|vst3|component|vst|clap)$/i.test(f.name)))
     aviso("Las apps y plugins sueltos (sin comprimir) son carpetas: arrástralos a EXT/Instalar en el Finder.", true);
@@ -205,3 +225,21 @@ $("archivo").addEventListener("change", (e) => [...e.target.files].forEach(subir
 window.cargar = cargar;
 cargar();
 setInterval(() => { if (!document.hidden && !subiendo) cargar(); }, 2000);
+
+$("elegir").addEventListener("click", () => $("archivo").click());
+document.addEventListener("DOMContentLoaded", () => {
+  const enlaces = [...document.querySelectorAll(".marco-nav a")];
+  function marcarSeccion() {
+    const destino = enlaces.find(enlace => enlace.hash === location.hash) || enlaces[0];
+    for (const enlace of enlaces) {
+      if (enlace === destino) enlace.setAttribute("aria-current", "location");
+      else enlace.removeAttribute("aria-current");
+    }
+  }
+  window.addEventListener("hashchange", marcarSeccion);
+  marcarSeccion();
+  window.MakoyEco?.add([
+    ...enlaces.map(enlace => ({t: enlace.textContent.trim(), g: "Instalador", href: enlace.href})),
+    {t: "Elegir archivos para instalar", run() { $("elegir").click(); }},
+  ]);
+});

@@ -1,4 +1,5 @@
 """Extras de Makoy: BPM/tono automáticos, web pública del sello, retos, estrenos, estadísticas, turnos de casa y copias diarias."""
+import perfil_app
 import html, json, queue, threading, time, uuid, zipfile
 from datetime import date, datetime
 from pathlib import Path
@@ -58,7 +59,7 @@ def _backfill():
         for f in p.get("files", []):
             path = p["_dir"] / f["name"]
             try:
-                local = path.stat().st_blocks > 0   # no descargar de iCloud lo que está solo en la nube
+                local = getattr(path.stat(), "st_blocks", 1) > 0   # no descargar de iCloud lo que está solo en la nube
             except Exception:
                 local = False
             if f.get("audio") and not f.get("bpm") and local:
@@ -244,7 +245,7 @@ h2{{margin:14px 0 2px;font-size:22px}}p{{color:#8e8e96;margin:0 0 12px}}.t{{disp
     @app.get("/api/casa/turnos")
     def turnos(req: Request):
         me(req, "casa")
-        d = _r(TURNOS, {"people": ["Persona 1", "Persona 2", "Persona 3"], "tasks": ["Cocina", "Baño", "Basura y reciclaje", "Suelos"], "done": {}})
+        d = _r(TURNOS, {"people": perfil_app.get("compis"), "tasks": ["Cocina", "Baño", "Basura y reciclaje", "Suelos"], "done": {}})
         wk = date.today().isocalendar(); key = f"{wk[0]}-{wk[1]}"
         n = len(d["people"]) or 1
         return {**d, "week": key, "asig": [{"task": t, "who": d["people"][(i + wk[1]) % n] if d["people"] else "", "done": t in d["done"].get(key, [])} for i, t in enumerate(d["tasks"])]}
@@ -253,7 +254,7 @@ h2{{margin:14px 0 2px;font-size:22px}}p{{color:#8e8e96;margin:0 0 12px}}.t{{disp
     def turnos_set(req: Request, body: dict):
         me(req, "casa")
         with _lock:
-            d = _r(TURNOS, {"people": ["Persona 1", "Persona 2", "Persona 3"], "tasks": ["Cocina", "Baño", "Basura y reciclaje", "Suelos"], "done": {}})
+            d = _r(TURNOS, {"people": perfil_app.get("compis"), "tasks": ["Cocina", "Baño", "Basura y reciclaje", "Suelos"], "done": {}})
             for k in ("people", "tasks"):
                 if isinstance(body.get(k), list):
                     d[k] = [str(x).strip()[:40] for x in body[k] if str(x).strip()][:12]

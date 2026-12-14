@@ -1,6 +1,8 @@
 """Análisis musical de un WAV con Essentia: BPM, tonalidad, loudness, afinación, forma de onda."""
 from collections import Counter
 
+from paquete_audio import cargar_audio
+
 SR = 44100
 SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
@@ -41,8 +43,8 @@ def compatible_keys(code: str) -> list[dict]:
 
 def essentia_standard():
     """Carga el motor de audio solo cuando lo necesita alguna operación."""
-    import essentia
-    import essentia.standard as es
+    essentia = cargar_audio("essentia")
+    es = cargar_audio("essentia.standard")
 
     essentia.log.warningActive = False
     essentia.log.infoActive = False

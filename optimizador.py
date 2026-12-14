@@ -19,7 +19,9 @@ import threading
 import time
 from pathlib import Path
 
-from fastapi import HTTPException, Request
+from plataforma import es_mac, solo_mac_api
+
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
@@ -33,7 +35,7 @@ ESTADO = DIR / "estado.json"
 REGISTRO = DIR / "registro.log"
 COPIAS = DIR / "copias"
 PAPELERA = HOME / ".Trash"
-UID = os.getuid()
+UID = os.getuid() if es_mac() else None
 _lock = threading.Lock()
 TAREAS = {}  # id -> {"fase", "pct", "error", "fin"}
 
@@ -698,7 +700,7 @@ def register(app):
         _admin(request)
         return FileResponse(ROOT / "optimizador.js", media_type="text/javascript", headers={"Cache-Control": "private, no-cache"})
 
-    @app.get("/api/optimizador")
+    @app.get("/api/optimizador", dependencies=[Depends(solo_mac_api)])
     def estado(request: Request):
         _admin(request)
         try:
@@ -708,24 +710,24 @@ def register(app):
         return {"diagnostico": diagnostico(), "acciones": catalogo(), "registro": reg,
                 "frenados": [{"pid": p, **v} for p, v in FRENADOS.items()]}
 
-    @app.post("/api/optimizador/aplicar")
+    @app.post("/api/optimizador/aplicar", dependencies=[Depends(solo_mac_api)])
     def r_aplicar(body: AccionIn, request: Request):
         _admin(request)
         aplicar(body.id)
         return {"ok": True}
 
-    @app.post("/api/optimizador/deshacer")
+    @app.post("/api/optimizador/deshacer", dependencies=[Depends(solo_mac_api)])
     def r_deshacer(body: AccionIn, request: Request):
         _admin(request)
         deshacer(body.id)
         return {"ok": True}
 
-    @app.post("/api/optimizador/todo")
+    @app.post("/api/optimizador/todo", dependencies=[Depends(solo_mac_api)])
     def r_todo(request: Request):
         _admin(request)
         return aplicar_todo()
 
-    @app.post("/api/optimizador/soltar")
+    @app.post("/api/optimizador/soltar", dependencies=[Depends(solo_mac_api)])
     def r_soltar(body: PidIn, request: Request):
         _admin(request)
         soltar(body.pid)
@@ -860,14 +862,14 @@ class LimpioIn(BaseModel):
 
 
 def register_limpio(app):
-    @app.get("/api/optimizador/limpio")
+    @app.get("/api/optimizador/limpio", dependencies=[Depends(solo_mac_api)])
     def r_plan(request: Request, cerrar_ia: bool = False):
         _admin(request)
         p = limpio_plan(cerrar_ia)
         p["cerrar"] = [{"nombre": a["nombre"], "barra": a["barra"]} for a in p["cerrar"]]
         return p
 
-    @app.post("/api/optimizador/limpio")
+    @app.post("/api/optimizador/limpio", dependencies=[Depends(solo_mac_api)])
     def r_limpio(body: LimpioIn, request: Request):
         _admin(request)
         if body.activar:
@@ -875,12 +877,12 @@ def register_limpio(app):
         limpio_salir(body.reabrir)
         return {"ok": True}
 
-    @app.post("/api/optimizador/esenciales")
+    @app.post("/api/optimizador/esenciales", dependencies=[Depends(solo_mac_api)])
     def r_esenciales(request: Request):
         _admin(request)
         return abrir_esenciales()
 
-    @app.post("/api/optimizador/limpieza")
+    @app.post("/api/optimizador/limpieza", dependencies=[Depends(solo_mac_api)])
     def r_limpieza(request: Request):
         _admin(request)
         if TAREAS.get("limpieza") and not TAREAS["limpieza"]["fin"]:

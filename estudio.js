@@ -336,7 +336,7 @@ MODULES.compartir = async el => {
   const out = fs[0]?.link_out || null;
   el.innerHTML = `<div id="lyBox" style="margin-bottom:14px"></div><div class="card"><h3 style="margin:0">Dar acceso a una persona concreta</h3>
       <p class="meta" style="margin-top:6px">Cada persona tiene su QR. Lo escanea con el móvil y se instala Makoy (Compartir › «Añadir a pantalla de inicio»). Solo ve lo que marques: nunca tu progreso, tus clientes, candidaturas ni ajustes.</p>
-      <div class="form"><label class="wide">Nombre (para la casa, igual que en Ajustes: tus compis…)<input id="frName"></label></div>
+      <div class="form"><label class="wide">Nombre (para la casa, igual que en Ajustes)<input id="frName"></label></div>
       <div class="actions" style="align-items:center;gap:16px">
         ${Object.entries(PERM_LABEL).map(([k, l]) => `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" class="frP" value="${k}" ${k === "familia" ? "" : "checked"}> ${l}</label>`).join("")}
         <button id="frAdd">Crear su QR</button></div></div>

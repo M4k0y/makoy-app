@@ -37,7 +37,7 @@ def register(app, safe_name):
 
     def info(f):
         st = f.stat()
-        local = st.st_blocks > 0 or st.st_size == 0
+        local = getattr(st, "st_blocks", 1) > 0 or st.st_size == 0
         return {"name": f.name, "size": st.st_size, "at": int(st.st_mtime), "local": local}
 
     def uso(d):

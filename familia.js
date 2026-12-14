@@ -32,10 +32,10 @@ const FAM = {
       try { await borrar(); m.remove(); toast("Borrado"); } catch (err) { toast("No se ha borrado: " + err.message); } });
     setTimeout(() => m.querySelector("input:not([type=hidden]),textarea")?.focus(), 250);
   },
-  // tiempo de Cangas (Open-Meteo, gratis y sin clave); se guarda 30 min
+  // tiempo de tu ciudad (perfil) (Open-Meteo, gratis y sin clave); se guarda 30 min
   tiempo: async () => {
     try { const c = JSON.parse(localStorage.getItem("famTiempo") || "null"); if (c && Date.now() - c.t < 18e5) return c.d; } catch {}
-    const r = await fetch("https://api.open-meteo.com/v1/forecast?latitude=42.26&longitude=-8.78&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=1");
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${window.PERFIL?.lat ?? 40.42}&longitude=${window.PERFIL?.lon ?? -3.7}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Europe%2FMadrid&forecast_days=1`);
     if (!r.ok) throw new Error("sin datos");
     const j = await r.json(), d = {t: Math.round(j.current.temperature_2m), code: j.current.weather_code, max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), lluvia: j.daily.precipitation_probability_max[0]};
     try { localStorage.setItem("famTiempo", JSON.stringify({t: Date.now(), d})); } catch {}
@@ -75,7 +75,7 @@ MODULES.fam = async el => {
     const body = {tomas: JSON.stringify(t)}; if (m.quedan !== undefined && m.quedan !== "" && +m.quedan > 0) body.quedan = String(+m.quedan - 1);
     try { await esApi(FAM.api("medicinas", m.id), {method: "PUT", body}); toast("Apuntada ✓"); MODULES.fam(el); } catch (err) { b.disabled = false; toast("No se ha guardado: " + err.message); } });
   FAM.tiempo().then(d => { const [i, t] = FAM.cielo(d.code), box = el.querySelector("#famTiempo");
-    if (box) box.innerHTML = `<span class="fam-tt">${i} ${d.t}°</span><span>${t} en Cangas · máx ${d.max}° mín ${d.min}°${d.lluvia >= 40 ? ` · ☂️ ${d.lluvia}% de lluvia` : ""}</span>`; }).catch(() => {});
+    if (box) box.innerHTML = `<span class="fam-tt">${i} ${d.t}°</span><span>${t} en ${esc(window.PERFIL?.ciudad || "tu ciudad")} · máx ${d.max}° mín ${d.min}°${d.lluvia >= 40 ? ` · ☂️ ${d.lluvia}% de lluvia` : ""}</span>`; }).catch(() => {});
 };
 
 /* ---------- Agenda ---------- */

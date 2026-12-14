@@ -39,13 +39,34 @@ function mailto(c) {
   return `mailto:${encodeURIComponent(c.email || "")}?subject=${encodeURIComponent(co.asunto || "")}&body=${encodeURIComponent(co.cuerpo || "")}`;
 }
 
+const LOOKS = [["clasico", "Clásico editorial"], ["estudio", "Estudio negro"], ["nautico", "Náutico de la ría"], ["urbano", "Urbano"], ["salon", "Salón luminoso"]];
+function marcaHTML(c, demo) {
+  const m = c.marca;
+  const sw = (m.colores || []).map(x => `<span style="display:inline-block;width:22px;height:22px;border-radius:6px;background:${esc(x)};border:1px solid rgba(255,255,255,.15);margin-right:4px;vertical-align:middle"></span>`).join("");
+  return `<details><summary>Web y app de citas · ${esc(m.look_nombre)}</summary>
+    <div class="linea"><span>Estilo</span><b>${sw} ${esc(m.look_nombre)}</b></div>
+    <div class="linea"><span>Inspiración</span><b>${esc(m.inspira)}</b></div>
+    <div class="linea"><span>Tipografía</span><b>${esc(m.fuentes)}</b></div>
+    <div class="linea"><span>Fotos</span><b>${m.fotos === "propias" ? "Del propio negocio" : "De muestra (Unsplash)"}</b></div>
+    <p class="muted" style="font-size:.84rem;margin:10px 0 6px">Para usar sus fotos: déjalas en «Agencia/Demo ${esc(c.demo)}/fotos/propias/» y pulsa «Regenerar».</p>
+    ${m.pendiente?.length ? `<p style="font-size:.84rem;margin:10px 0 4px"><b>Falta para dejarla perfecta:</b></p><ul class="nec">${m.pendiente.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div class="acciones" style="margin:12px 0">
+      <a class="button" href="${demo}" target="_blank" rel="noopener">${ICO.web}Web</a>
+      <a class="button" href="${demo}app.html" target="_blank" rel="noopener">${ICO.tel}App de citas</a>
+      <a class="button" href="${demo}app.html#negocio" target="_blank" rel="noopener">Panel del negocio</a>
+    </div>
+    <div class="acciones" style="margin:0 0 12px"><select data-estilo="${esc(c.id)}">${LOOKS.map(([k, n]) => `<option value="${k}" ${k === m.look ? "selected" : ""}>${n}</option>`).join("")}</select>
+      <button data-regenerar="${esc(c.id)}">Regenerar</button></div>
+  </details>`;
+}
+
 function ficha(c, {fechaEnMeta = false} = {}) {
   const tel = (c.telefono || "").replace(/\s/g, "");
   const demo = c.demo ? `/demos/${encodeURIComponent(c.demo)}/` : "";
   const d = c.diagnostico || {}, p = d.propuesta, senales = d.potencial?.senales || [];
   return `<article class="ficha" data-id="${esc(c.id)}">
     <div class="fila">${avatar(c)}
-      <div class="tit"><h3>${esc(c.nombre)}</h3>
+      <div class="tit"><h3><button class="nombre" data-vcli="${esc(c.id)}" title="Vista previa">${esc(c.nombre)}</button></h3>
         <div class="meta">${fechaEnMeta && c.proxima ? `<span>${esc(fecha(c.proxima))}</span>` : ""}<span>${esc(c.zona || "")}</span>${c.telefono ? `<span>${esc(c.telefono)}</span>` : ""}${c.cita ? `<span>Cita ${esc(fecha(c.cita))}</span>` : ""}</div></div>
       <div class="importe"><b>${c.presupuesto ? euros(c.presupuesto) : "—"}</b><small class="muted">propuesta</small></div></div>
     <div class="chips">${chip(c.estado, (c.estado || "").split(" ")[0])}${c.potencial ? chip("Potencial " + c.potencial.toLowerCase(), c.potencial) : ""}${catalogo?.tipos?.[c.tipo] ? chip(catalogo.tipos[c.tipo], "plain") : ""}</div>
@@ -53,6 +74,7 @@ function ficha(c, {fechaEnMeta = false} = {}) {
     ${necesidades(d)}
     <div class="acciones">
       ${tel ? `<a class="button principal" href="tel:${esc(tel)}">${ICO.tel}Llamar</a>` : ""}
+      <button data-vcli="${esc(c.id)}">${ICO.lupa}Vista previa</button>
       ${c.whatsapp ? `<a class="button" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">${ICO.wa}WhatsApp</a>` : ""}
       ${c.correo ? `<a class="button" href="${esc(mailto(c))}">${ICO.mail}${c.email ? "Correo" : "Correo (sin dirección)"}</a>` : ""}
       ${demo ? `<a class="button" href="${demo}" target="_blank" rel="noopener">${ICO.web}Ver demo</a>
@@ -61,24 +83,40 @@ function ficha(c, {fechaEnMeta = false} = {}) {
       ${c.google ? `<a class="button" href="${esc(c.google)}" target="_blank" rel="noopener">${ICO.lupa}¿Tiene web?</a>` : ""}
     </div>
     <div class="pliegues">
+      ${c.marca ? marcaHTML(c, demo) : ""}
       ${c.guion?.length ? `<details><summary>Guion de la llamada</summary><ol>${c.guion.map(x => `<li>${esc(x)}</li>`).join("")}</ol>
         ${senales.length ? `<p class="muted" style="font-size:.84rem;margin:0 0 12px">Por qué tiene potencial: ${esc(senales.join(", "))}.</p>` : ""}</details>` : ""}
       ${p ? `<details><summary>Propuesta · ${euros(p.pack)}</summary>
         ${p.lineas.map(l => `<div class="linea"><span>${esc(l.nombre)}</span><b>${euros(l.precio)}</b></div>`).join("")}
         <p class="muted" style="font-size:.84rem;margin:10px 0 12px">Por separado ${euros(p.suma)} · mínimo para empezar ${euros(p.minimo)} · mantenimiento ${euros(p.mantenimiento)}/mes, opcional.</p></details>` : ""}
-      ${c.mensaje ? `<details><summary>Mensaje de WhatsApp</summary><pre>${esc(c.mensaje)}</pre><button data-copiar="${esc(c.id)}" style="margin-bottom:12px">Copiar</button></details>` : ""}
+      ${c.mensaje ? `<details><summary>1 · WhatsApp: pedir día para enseñarlo</summary><pre>${esc(c.mensaje)}</pre><button data-copiar="${esc(c.id)}" style="margin-bottom:12px">Copiar</button></details>` : ""}
+      ${c.mensaje_si ? `<details><summary>2 · Si dice que sí: web + sistema</summary><p class="muted" style="font-size:.84rem;margin:0 0 8px">Adjunta la demo (botón «Descargar») y apunta la cita con «Agendar cita».</p><pre>${esc(c.mensaje_si)}</pre>
+        <button data-copiar="${esc(c.id)}" data-cual="mensaje_si" style="margin-bottom:12px">Copiar</button>${c.whatsapp_si ? ` <a class="button" href="${esc(c.whatsapp_si)}" target="_blank" rel="noopener" style="margin-bottom:12px">${ICO.wa}Abrir en WhatsApp</a>` : ""}</details>` : ""}
     </div>
-    <div class="resultado">
-      ${c.estado === "En cola" ? `<button data-est="Empezar" data-id="${esc(c.id)}" class="ok">Empezar ya</button>` : `<button data-est="En cola" data-id="${esc(c.id)}">A la cola</button>`}
-      <button data-est="Llamar luego" data-id="${esc(c.id)}">No lo cogen</button>
-      <button data-est="Contactado" data-id="${esc(c.id)}">Mensaje enviado</button>
-      <button data-est="Interesado" data-id="${esc(c.id)}" class="ok">Interesado</button>
-      <input type="datetime-local" aria-label="Día y hora de la cita" data-cita="${esc(c.id)}" min="${hoyISO()}T00:00">
-      <button data-est="Cita" data-id="${esc(c.id)}">Agendar cita</button>
-      <button data-est="Aceptado" data-id="${esc(c.id)}" class="ok">¡Aceptado!</button>
-      <button data-est="Descartado" data-id="${esc(c.id)}" class="no">Descartar</button>
-    </div>
+    <div class="resultado">${acciones(c)}</div>
+    ${c.verificacion || c.motivo ? `<p class="muted hist">✓ ${esc(c.motivo || c.verificacion)}</p>` : ""}
+    ${c.historial?.length ? `<p class="muted hist">${c.historial.slice(-4).reverse().map(h => `${esc(fecha(h.f))} · ${esc(ETIQ[h.e] || h.e)}`).join("  ·  ")}</p>` : ""}
   </article>`;
+}
+
+const ETIQ = {"En cola": "A sin revisar", "Me gusta": "Me gusta", Empezar: "Empezar ya", Prospecto: "Para llamar", "Llamar luego": "No lo cogió",
+  Contactado: "Contactado", Interesado: "Interesado", Cita: "Cita", Aceptado: "Cliente", Descartado: "Descartado"};
+const ETAPA = {"En cola": "revisar", "Me gusta": "gustan", Prospecto: "llamar", "Llamar luego": "llamar", Contactado: "contactados",
+  Interesado: "interesados", Cita: "cita", Aceptado: "clientes", Descartado: "descartados"};
+function acciones(c) {
+  const id = esc(c.id), B = (est, txt, cls = "") => `<button data-est="${est}" data-id="${id}" class="${cls}">${txt}</button>`;
+  const cita = `<input type="datetime-local" aria-label="Día y hora de la cita" data-cita="${id}" min="${hoyISO()}T00:00">${B("Cita", "Agendar cita")}`;
+  const ver = `<button data-vcli="${id}">Vista previa</button>`;
+  switch (ETAPA[c.estado] || "llamar") {
+    case "revisar": return ver + B("Me gusta", "♥ Me gusta", "ok") + B("Empezar", "Empezar ya", "ok") + B("Descartado", "No", "no");
+    case "gustan": return ver + B("Empezar", "Empezar ya", "ok") + B("En cola", "Quitar de me gusta") + B("Descartado", "No", "no");
+    case "llamar": return `<span class="paso">${c.intentos ? `No lo cogió ${c.intentos}×` : "Llamada"}</span>` + B("Llamar luego", "No lo cogen") + B("Contactado", "He hablado / escrito") + B("Interesado", "Interesado", "ok") + cita + B("Descartado", "No le interesa", "no");
+    case "contactados": return B("Llamar luego", "Insistir otro día") + B("Interesado", "Interesado", "ok") + cita + B("Descartado", "No le interesa", "no");
+    case "interesados": return cita + B("Aceptado", "¡Aceptado!", "ok") + B("Descartado", "Al final no", "no");
+    case "cita": return B("Aceptado", "¡Aceptado!", "ok") + B("Interesado", "Mover cita") + B("Descartado", "Al final no", "no");
+    case "clientes": return `<span class="paso">Cliente</span>` + B("Interesado", "Volver a interesados");
+    default: return B("En cola", "Recuperar") ;
+  }
 }
 
 const vacio = (titulo, texto) => `<div class="vacio"><b>${esc(titulo)}</b>${esc(texto)}</div>`;
@@ -99,13 +137,18 @@ async function cargarAgenda() {
   $("#proximos").innerHTML = d.proximos.length ? d.proximos.map(c => ficha(c, {fechaEnMeta: true})).join("") : vacio("Nada programado", "Lo que apuntes para otro día aparecerá aquí.");
 }
 
+let etapaSel = "revisar";
 async function cargarEmbudo() {
   try { embudoDatos = await api("/api/captacion/embudo"); } catch (e) { $("#tablero").innerHTML = problem(e); return; }
-  const activos = embudoDatos.fases.filter(f => f.fase !== "Descartado").reduce((s, f) => s + f.total, 0);
+  const F = embudoDatos.fases, activos = F.filter(f => !["descartados", "clientes"].includes(f.clave)).reduce((s, f) => s + f.total, 0);
   $("#n-embudo").textContent = activos || "";
-  $("#tablero").innerHTML = embudoDatos.fases.map(f => `<div class="col"><header>${chip(f.fase, f.fase.split(" ")[0])}<small class="muted">${f.total} · ${euros(f.importe)}</small></header>
-    ${f.negocios.map(c => `<button class="mini" data-ver="${esc(c.id)}"><b>${esc(c.nombre)}</b><small class="muted">${esc(c.zona || "")}</small>
-      <span class="pie">${c.potencial ? chip(c.potencial, c.potencial) : "<span></span>"}<b style="font-variant-numeric:tabular-nums">${c.presupuesto ? euros(c.presupuesto) : ""}</b></span></button>`).join("") || '<p class="muted" style="font-size:.84rem;padding:0 4px">Vacío</p>'}</div>`).join("");
+  if (!F.some(f => f.clave === etapaSel && f.total)) etapaSel = (F.find(f => f.total && f.clave !== "descartados") || F[0]).clave;
+  $("#tablero").innerHTML = `<div class="etapas">${F.map((f, i) => `<button class="etapa ${f.clave === etapaSel ? "on" : ""} ${f.clave === "descartados" ? "gris" : ""}" data-etapa="${f.clave}">
+      <span class="num">${i + 1}</span><b>${esc(f.fase)}</b><strong>${f.total}</strong>
+      <small>${f.clave === "llamar" && f.hoy ? `${f.hoy} para hoy` : f.importe ? euros(f.importe) : "&nbsp;"}</small></button>`).join("")}</div>`;
+  const f = F.find(x => x.clave === etapaSel);
+  $("#detalle").innerHTML = `<div class="que"><b>${esc(f.fase)}</b> · ${esc(f.que)}</div>` +
+    (f.negocios.length ? f.negocios.map(c => ficha(c, {fechaEnMeta: true})).join("") : vacio("Nada aquí", "Cuando un negocio llegue a esta fase aparecerá aquí."));
 }
 
 async function marcar(id, estado) {
@@ -117,9 +160,9 @@ async function marcar(id, estado) {
   try {
     await api(`/api/captacion/${encodeURIComponent(id)}/contacto`, body);
     aviso({"Llamar luego": "Vuelve a salir el próximo día laborable.", Contactado: "Apuntado: vuelve en 3 días si no contesta.", Interesado: "Mañana toca enseñar la demo.",
-      Cita: "Cita agendada.", "En cola": "A la cola.", Empezar: "Empezamos: sale en Hoy.", Aceptado: "¡Cliente nuevo! Pide textos, fotos y logo.", Descartado: "Descartado."}[estado] || "Guardado.");
+      Cita: "Cita agendada.", "En cola": "Vuelve a «Sin revisar».", "Me gusta": "Guardado en «Me gustan».", Empezar: "Empezamos: sale en Hoy.", Aceptado: "¡Cliente nuevo! Pide textos, fotos y logo.", Descartado: "Descartado."}[estado] || "Guardado.");
     cargarAgenda();
-    if (!$("#tab-embudo").hidden) { $("#detalle").innerHTML = ""; cargarEmbudo(); }
+    if (!$("#tab-embudo").hidden) cargarEmbudo();
   } catch (e) { aviso(e.message, true); }
 }
 
@@ -157,29 +200,48 @@ function fichaBusqueda(f, puesto = 0, total = 0) {
 }
 
 const vistos = new Map();  // id → ficha del buscador, para la vista previa
-function abrirVista(id) {
-  const f = vistos.get(id);
+const mapaURL = f => "https://maps.google.com/maps?" + new URLSearchParams({q: `${f.nombre} ${f.direccion || f.zona || ""}`.trim(), hl: "es", z: "17", output: "embed"});
+const mapsBuscar = f => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${f.nombre} ${f.direccion || f.zona || ""}`.trim());
+const igURL = i => "https://instagram.com/" + String(i).replace(/^.*instagram\.com\//, "").replace("@", "").replace(/[/?].*$/, "");
+let vistaActual = null;
+function vistaTab(cual) {
+  const f = vistaActual; if (!f) return;
+  const src = {mapa: mapaURL(f), web: f._web, app: f._app}[cual];
+  document.querySelectorAll("[data-vtab]").forEach(x => x.classList.toggle("on", x.dataset.vtab === cual));
+  $("#vframe").src = src || "about:blank";
+}
+function abrirVista(id, cliente = null) {
+  const f = cliente || vistos.get(id);
   if (!f) return;
   const p = f.diagnostico?.propuesta || {};
   if (!f.street_view && f.lat != null) f.street_view = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${f.lat},${f.lon}`;
+  const demo = cliente && f.demo ? `/demos/${encodeURIComponent(f.demo)}/` : "";
+  f._web = demo || (cliente ? "" : `/api/captacion/vista?${new URLSearchParams({id: f.id, zona: f.zona_id || $("#zona").value, tipo: f.tipo})}`);
+  f._app = demo && f.marca ? demo + "app.html" : "";
+  vistaActual = f;
   $("#vtit").textContent = f.nombre;
-  $("#vlado").innerHTML = `${f.foto ? `<img class="vfoto" src="${esc(f.foto)}" alt="Foto de ${esc(f.nombre)}">`
-      : `<div class="sinfoto">OpenStreetMap no tiene foto de este local. Míralo en Street View o en Google.</div>`}
-    <div class="acciones">
-      ${f.street_view ? `<a class="button" href="${esc(f.street_view)}" target="_blank" rel="noopener">Street View</a>` : ""}
-      <a class="button" href="${esc(f.google)}" target="_blank" rel="noopener">Fotos en Google</a>
-      ${f.instagram ? `<a class="button" href="https://instagram.com/${esc(String(f.instagram).replace(/^.*instagram\.com\//, "").replace("@", ""))}" target="_blank" rel="noopener">Instagram</a>` : ""}
-    </div>
-    <small class="muted">${esc(f.zona)}${f.telefono ? " · " + esc(f.telefono) : ""}</small>
-    ${necesidades(f.diagnostico)}
-    <div class="linea" style="display:flex;justify-content:space-between"><span>Propuesta</span><b>${euros(p.pack)}</b></div>
-    <p class="muted" style="font-size:.82rem;margin:0">A la derecha, la web de ejemplo que le enseñarías. Aún no se guarda nada.</p>
-    <div class="acciones">
+  const botones = cliente ? `
+      ${f.estado === "En cola" ? `<button class="principal" data-est="Empezar" data-id="${esc(f.id)}">Empezar ya</button>` : `<button data-est="En cola" data-id="${esc(f.id)}">A la cola</button>`}
+      <button data-est="Descartado" data-id="${esc(f.id)}" style="color:var(--bad)">No</button>` : `
       <button class="principal" data-decidir="ya" data-zona="${esc(f.zona_id || "")}" data-fid="${esc(f.id)}" data-tipo="${esc(f.tipo)}">Empezar ya</button>
       <button data-decidir="cola" data-zona="${esc(f.zona_id || "")}" data-fid="${esc(f.id)}" data-tipo="${esc(f.tipo)}">A la cola</button>
-      <button data-decidir="no" data-zona="${esc(f.zona_id || "")}" data-fid="${esc(f.id)}" data-tipo="${esc(f.tipo)}" style="color:var(--bad)">No</button>
-    </div>`;
-  $("#vframe").src = `/api/captacion/vista?${new URLSearchParams({id: f.id, zona: f.zona_id || $("#zona").value, tipo: f.tipo})}`;
+      <button data-decidir="no" data-zona="${esc(f.zona_id || "")}" data-fid="${esc(f.id)}" data-tipo="${esc(f.tipo)}" style="color:var(--bad)">No</button>`;
+  $("#vlado").innerHTML = `${f.foto ? `<img class="vfoto" src="${esc(f.foto)}" alt="Foto de ${esc(f.nombre)}">` : ""}
+    <small class="muted">${esc(f.direccion || f.zona || "")}${f.telefono ? " · " + esc(f.telefono) : ""}</small>
+    <div class="acciones">
+      <a class="button" href="${esc(mapsBuscar(f))}" target="_blank" rel="noopener">Fotos y reseñas en Google</a>
+      ${f.street_view ? `<a class="button" href="${esc(f.street_view)}" target="_blank" rel="noopener">Street View</a>` : ""}
+      ${f.instagram ? `<a class="button" href="${esc(igURL(f.instagram))}" target="_blank" rel="noopener">Instagram</a>` : ""}
+      ${f.telefono ? `<a class="button" href="tel:${esc(String(f.telefono).replace(/\s/g, ""))}">Llamar</a>` : ""}
+    </div>
+    ${f.potencial ? `<div class="chips">${typeof f.potencial === "string" ? `<span class="chip">Potencial ${esc(f.potencial.toLowerCase())}</span>` : ""}${f.estado ? `<span class="chip">${esc(f.estado)}</span>` : ""}</div>` : ""}
+    ${necesidades(f.diagnostico)}
+    <div class="linea" style="display:flex;justify-content:space-between"><span>Propuesta</span><b>${euros(p.pack || f.presupuesto)}</b></div>
+    <p class="muted" style="font-size:.82rem;margin:0">Arriba a la derecha: su ficha de Google Maps (fotos, reseñas, horario), la web que le enseñarías${f._app ? " y su app de citas" : ""}.</p>
+    <div class="acciones">${botones}</div>`;
+  $("#vtabs").innerHTML = [["mapa", "Google Maps"], ["web", "Su web"], ["app", "App de citas"]].filter(([k]) => k === "mapa" || f["_" + k])
+    .map(([k, n]) => `<button data-vtab="${k}">${n}</button>`).join("");
+  vistaTab("mapa");
   $("#vista").showModal();
 }
 
@@ -236,7 +298,9 @@ async function cargarOportunidades() {
   $("#oportunidades").innerHTML = d.oportunidades.map(o => `<article class="ficha op" style="${o.decision === "no" ? "opacity:.55" : ""}">
     <div class="fila"><div class="tit"><h3>${esc(o.titulo)}</h3><div class="meta"><span>${esc(o.para)}</span></div></div>
       <div class="importe"><b style="font-size:1rem">${esc(o.precio)}</b><small class="muted">precio propuesto</small></div></div>
-    <div class="chips">${chip(DEC[o.decision], o.decision || "plain")}${chip(o.esfuerzo, "plain")}</div>
+    <div class="chips">${chip(DEC[o.decision], o.decision || "plain")}${o.encargo ? chip(`Agencia: ${o.estado_encargo || "en cola"}`, /hech|termin/i.test(o.estado_encargo) ? "ya" : "cola") : ""}${chip(o.esfuerzo, "plain")}</div>
+    ${o.decision === "ya" && o.error ? `<p class="sig" style="color:var(--bad)">No se pudo poner en marcha: ${esc(o.error)}. Pulsa «Empezar ya» otra vez para reintentar.</p>` : ""}
+    ${o.encargo ? `<p class="muted" style="margin:0;font-size:.84rem">En marcha en la Sede (encargo ${esc(o.encargo)}): <a href="/sede">ver en la Sede</a>.</p>` : ""}
     <dl><dt>Debilidad</dt><dd>${esc(o.debilidad)}</dd><dt>Qué ofreces</dt><dd>${esc(o.oferta)}</dd>
       <dt>Te cuesta</dt><dd>${esc(o.coste)}</dd><dt>Riesgo</dt><dd>${esc(o.riesgo)}</dd><dt>¿Listo?</dt><dd>${esc(o.listo)}</dd></dl>
     <div class="decidir">
@@ -275,21 +339,32 @@ document.addEventListener("click", e => {
   if (!b) return;
   if (b.dataset.tab) tab(b.dataset.tab);
   else if (b.dataset.ir) tab(b.dataset.ir);
-  else if (b.dataset.est) marcar(b.dataset.id, b.dataset.est);
+  else if (b.dataset.est) { if (b.closest("#vista")) $("#vista").close(); marcar(b.dataset.id, b.dataset.est); }
   else if (b.dataset.decidir) decidirNegocio(b);
   else if (b.dataset.vista) abrirVista(b.dataset.vista);
   else if (b.id === "vcerrar") $("#vista").close();
   else if (b.dataset.op) api(`/api/oportunidades/${encodeURIComponent(b.dataset.op)}`, {decision: b.dataset.dec})
-    .then(() => { aviso({ya: "Apuntado: empezamos con esto.", cola: "A la cola.", no: "Descartada.", "": "Sin decidir."}[b.dataset.dec]); cargarOportunidades(); }, e => aviso(e.message, true));
+    .then(() => { aviso({ya: "En marcha: encargo enviado a la Agencia de la Sede.", cola: "A la cola.", no: "Descartada.", "": "Sin decidir."}[b.dataset.dec]); cargarOportunidades(); }, e => aviso(e.message, true));
   else if (b.dataset.web) tieneWeb(b);
+  else if (b.dataset.etapa) { etapaSel = b.dataset.etapa; cargarEmbudo(); }
   else if (b.dataset.ver) {
     const c = embudoDatos.fases.flatMap(f => f.negocios).find(x => x.id === b.dataset.ver);
     $("#detalle").innerHTML = ficha(c, {fechaEnMeta: true});
-    $("#detalle").scrollIntoView({behavior: "smooth", block: "start"});
-  } else if (b.dataset.demo) api(`/api/captacion/${encodeURIComponent(b.dataset.demo)}/demo`, {}).then(() => { aviso("Demo creada."); cargarAgenda(); }, err => aviso(err.message, true));
+    abrirVista(c.id, c);
+  }
+  else if (b.dataset.vcli) {
+    const c = [...(agendaDatos?.hoy || []), ...(agendaDatos?.proximos || []), ...(embudoDatos?.fases.flatMap(f => f.negocios) || [])].find(x => x.id === b.dataset.vcli);
+    if (c) abrirVista(c.id, c);
+  }
+  else if (b.dataset.vtab) vistaTab(b.dataset.vtab); else if (b.dataset.demo) api(`/api/captacion/${encodeURIComponent(b.dataset.demo)}/demo`, {}).then(() => { aviso("Demo creada."); cargarAgenda(); }, err => aviso(err.message, true));
+  else if (b.dataset.regenerar) {
+    const estilo = document.querySelector(`[data-estilo="${CSS.escape(b.dataset.regenerar)}"]`)?.value;
+    b.disabled = true;
+    api(`/api/captacion/${encodeURIComponent(b.dataset.regenerar)}/estilo`, {estilo}).then(() => { aviso("Web y app regeneradas."); cargarAgenda(); }, err => { b.disabled = false; aviso(err.message, true); });
+  }
   else if (b.dataset.copiar) {
     const c = [...(agendaDatos?.hoy || []), ...(agendaDatos?.proximos || []), ...(embudoDatos?.fases.flatMap(f => f.negocios) || [])].find(x => x.id === b.dataset.copiar);
-    navigator.clipboard.writeText(c.mensaje).then(() => aviso("Mensaje copiado."));
+    navigator.clipboard.writeText(c[b.dataset.cual || "mensaje"]).then(() => aviso("Mensaje copiado."));
   } else if (b.id === "btnBuscar") buscar();
 });
 
@@ -314,3 +389,5 @@ document.addEventListener("click", e => {
     {t: "Ir a Caja", d: "Registrar un cobro", href: "/app/caja"}, {t: "Ver demos", d: "Webs de muestra", href: "/demos"}]);
   window.MakoyEco ? reg() : addEventListener("load", reg);
 })();
+
+document.querySelectorAll("[data-perfil]").forEach(el => { const v = window.PERFIL?.[el.dataset.perfil]; if (v) el.textContent = v; });

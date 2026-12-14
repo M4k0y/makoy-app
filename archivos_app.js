@@ -44,7 +44,9 @@ function row(title, detail, actions = "", progress = null) {
     </div>${actions}</div>`;
 }
 const title = name => `<strong>${esc(name)}</strong>`;
-const empty = text => `<p class="muted">${text}</p>`;
+const empty = text => `<p class="mk-empty">${text}</p>`;
+const loading = '<div class="mk-skel" role="status" aria-label="Cargando"></div>';
+const folderIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
 async function act(control, work, success, update = true) {
   if (working) return;
@@ -87,13 +89,13 @@ function formDialog(label, markup, submit, submitLabel) {
 
 function diskState() {
   api(mac + "/estado").then(data => {
-    $("#disk").innerHTML = [["Mac", data.mac], ["EXT", data.ext]].map(([name, disk]) => `<article class="disk">
+    $("#disk").innerHTML = [["Mac", data.mac], ["EXT", data.ext]].map(([name, disk]) => `<article class="mk-card disk">
       <h2>${name}</h2>
       ${disk ? `<progress max="100" value="${percent(disk.usado, disk.total)}" aria-label="Espacio usado en ${name}"></progress>
-        <p class="muted">${bytes(disk.libre)} libres de ${bytes(disk.total)}</p>`
+        <div class="mk-stat"><b>${bytes(disk.libre)}</b><span>Libres de ${bytes(disk.total)}</span></div>`
         : `<p class="muted">${name === "EXT" && !data.ext_conectado ? "Desconectado" : "Espacio no disponible"}</p>`}
     </article>`).join("");
-  }).catch(error => { $("#disk").textContent = error.message; });
+  }).catch(error => { $("#disk").innerHTML = problem(error); });
 }
 
 function browse(path) {
@@ -184,9 +186,13 @@ function renderBrowser(data) {
     ${newExports.map(item => row(title(item.name), shareLabel(item),
       button("preview", "Escuchar", item.path) + button("share", "Compartir", item.path))).join("")}
     ${button("seen", "Marcar como vistas")}</div>` : "";
-  list.innerHTML = exports + `<div class="bar"><p class="muted grow">${esc(summary)}</p>
+  const recent = query ? [] : items.filter(item => !item.dir && modified(item))
+    .sort((a, b) => modified(b) - modified(a)).slice(0, 3);
+  const recentFiles = recent.length ? `<details class="mk-card">
+    <summary>Recientes en esta carpeta</summary>${recent.map(item => renderFile(item, local)).join("")}</details>` : "";
+  list.innerHTML = exports + recentFiles + `<div class="bar"><p class="muted grow">${esc(summary)}</p>
     ${query ? button("browse", "Limpiar búsqueda", path) : ""}</div>`
-    + (items.length ? items.map(item => renderFile(item, local)).join("") : empty("No hay elementos aquí."))
+    + (items.length ? items.map(item => renderFile(item, local)).join("") : empty("Carpeta vacía. Abre otra carpeta o limpia la búsqueda."))
     + (data.completo === false ? empty("Búsqueda parcial. Prueba en una carpeta más concreta.") : "")
     + (data.total > items.length ? empty("El listado ha alcanzado el límite del servidor.") : "");
   const findItem = value => items.find(item => (local ? item.path : item.ruta) === value)
@@ -206,7 +212,7 @@ function renderBrowser(data) {
 function renderFile(item, local) {
   const path = local ? item.path : item.ruta;
   const name = item.dir
-    ? `<button type="button" class="folder" data-action="browse" data-value="${esc(path)}">${esc(item.name)}</button>` : title(item.name);
+    ? `<button type="button" class="folder" data-action="browse" data-value="${esc(path)}">${folderIcon}${esc(item.name)}</button>` : title(item.name);
   const date = modified(item);
   const detail = [item.dir ? "Carpeta" : bytes(item.size),
     date ? new Date(date).toLocaleDateString("es-ES") : "", local ? shareLabel(item) : "", query ? path : ""].filter(Boolean).join(" · ");
@@ -476,7 +482,7 @@ async function load(showLoading = false) {
     if (showLoading || !container.firstChild) {
       const root = document.createElement("div");
       root.className = "maintenance";
-      root.innerHTML = empty("Cargando…");
+      root.innerHTML = loading;
       container.replaceChildren(root);
       try { await openMaintenance(current, root, switchView); }
       catch (error) { if (root.isConnected) root.innerHTML = problem(error); }
@@ -487,7 +493,7 @@ async function load(showLoading = false) {
   const root = $(targets[current]);
   if (showLoading) {
     browserData = null;
-    root.innerHTML = empty("Cargando…");
+    root.innerHTML = loading;
   }
   const ruta = paths[current];
   const sources = {
@@ -551,10 +557,10 @@ function schedule() {
   }, activeTasks || view === "org" || view === "descargas" ? 2800 : 8000);
 }
 
-function switchView(next) {
+function switchView(next, updateHash = true) {
+  if (updateHash && location.hash !== "#" + next) history.pushState(null, "", "#" + next);
   if (view !== next) $("#maintenance").replaceChildren();
   view = next;
-  $("#disk").hidden = view === "resumen";
   query = "";
   $("#search").reset();
   $("#crumb").replaceChildren();
@@ -564,11 +570,19 @@ function switchView(next) {
     bind($("#crumb"), {browse: () => browse("")});
   }
   for (const selector of new Set(Object.values(sections))) $(selector).hidden = selector !== sections[view];
-  for (const button of $("#navigation").querySelectorAll("button")) button.setAttribute("aria-pressed", String(button.dataset.view === view));
+  for (const enlace of $("#navigation").querySelectorAll("a")) {
+    if (enlace.dataset.view === view) enlace.setAttribute("aria-current", "location");
+    else enlace.removeAttribute("aria-current");
+  }
   load(true);
 }
 
-for (const tab of $("#navigation").querySelectorAll("button")) tab.onclick = () => switchView(tab.dataset.view);
+function viewFromHash() {
+  const name = location.hash.slice(1);
+  switchView(Object.hasOwn(sections, name) ? name : "resumen", false);
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", viewFromHash);
 $("#refresh").onclick = () => { diskState(); load(true); };
 $("#sort").onchange = () => {
   if (view === "ext" && !query) load(true);
@@ -648,4 +662,14 @@ $("#download-form").onsubmit = event => {
 };
 
 diskState();
-switchView("resumen");
+viewFromHash();
+
+
+document.addEventListener("DOMContentLoaded", () => {
+  window.MakoyEco?.add([
+    ...[...$("#navigation").querySelectorAll("[data-view]")].map(tab => ({
+      t: tab.textContent.trim(), g: "Bóveda", href: tab.href,
+    })),
+    {t: "Actualizar archivos y discos", run() { $("#refresh").click(); }},
+  ]);
+});

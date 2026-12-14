@@ -13,9 +13,15 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 from pathlib import Path
 
-VAULT = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro"
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from plataforma import raiz_cerebro
+
+VAULT = raiz_cerebro()
 DESTINO = VAULT / "Grafo"
 
 # Colores fijos por zona del Vault (las comunidades de Graphify van después)

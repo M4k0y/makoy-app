@@ -14,6 +14,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from plataforma import solo_mac
+
 from fastapi import File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
@@ -258,6 +260,7 @@ def register(app, friends, safe_name):
     def reveal(req: Request, body: MoveIn):
         admin(req)
         p = _safe(body.path)
+        solo_mac()
         subprocess.run(["open", "-R", str(p)] if p.is_file() else ["open", "-a", "Finder", str(p)])
         return {"ok": True}
 

@@ -101,7 +101,7 @@ def _send(to, kind, title, body, url, tag, exclude, force=False):
         payload = json.dumps({"title": title, "body": body[:180], "url": url, "tag": tag or kind})
         for sub in data[uid].get("subs", []):
             try:
-                webpush(sub, payload, vapid_private_key=vkey, vapid_claims={"sub": "https://alvaros-macbook-air.tail2c835f.ts.net"}, ttl=3600,
+                webpush(sub, payload, vapid_private_key=vkey, vapid_claims={"sub": __import__("perfil_app").get("url_publica") or "mailto:admin@localhost"}, ttl=3600,
                         headers={"Urgency": "high" if kind in ("dm", "jams", "encargos") else "normal"})
             except WebPushException as e:
                 if e.response is not None and e.response.status_code in (404, 410):
