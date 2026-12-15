@@ -27,11 +27,11 @@ EQUIPO = {
     "estudio": ("google/gemma-4-31b-it:free", "estudio", "Estudio musical"),
     "agencia": ("nvidia/nemotron-3.5-super-vl:free", "agencia", "Agencia"),
     "casa": ("google/gemma-4-26b-a4b-it:free", "casa", "Casa"),
-    "contenido": ("baidu/ernie-5.5-flash-preview:free", "contenido", "Contenido y redes"),
+    "contenido": ("z-ai/glm-5.3:free", "contenido", "Contenido y redes"),
     "ocio": ("nvidia/nemotron-3.5-lightning:free", "ocio", "Ocio"),
-    "archivista": ("recursive/flint-v1.0:free", "archivo", "Archivo"),
+    "archivista": ("recursive/flint-v1.1:free", "archivo", "Archivo"),
     "organizador": ("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "direccion", "Dirección"),
-    "memoria": ("particle-ai/particle-1:free", "direccion", "Dirección"),
+    "memoria": ("meta/muse-ember-1.1:free", "direccion", "Dirección"),
     "ideas-dinero": ("liquid/lfm-3-1.7b:free", "direccion", "Dirección"),
 }
 
