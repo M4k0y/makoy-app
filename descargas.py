@@ -158,13 +158,15 @@ def _item(t):
 
 def estado():
     c = mac.cfg()
+    if not Path(c["ext"]).is_dir():
+        return {"ext": False, "activo": False, "otro": False, "items": [], "global": None, "log": []}
     try:
         with open(c["descargas_log"], "rb") as f:
             f.seek(0, 2); f.seek(max(0, f.tell() - 4000))
             log = f.read().decode("utf-8", "replace").splitlines()[-8:]
     except OSError:
         log = []
-    out = {"activo": vivo(), "otro": bool(_otro_aria2()), "items": [], "global": None, "log": log}
+    out = {"ext": True, "activo": vivo(), "otro": bool(_otro_aria2()), "items": [], "global": None, "log": log}
     if out["activo"]:
         keys = ["gid", "status", "totalLength", "completedLength", "downloadSpeed", "errorMessage", "files", "connections", "bittorrent"]
         items = rpc("tellActive", keys) + rpc("tellWaiting", 0, 50, keys) + rpc("tellStopped", 0, 15, keys)

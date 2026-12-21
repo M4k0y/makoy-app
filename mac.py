@@ -21,7 +21,7 @@ import uuid
 from pathlib import Path
 
 from plataforma import es_mac, solo_mac_api
-from perfil_app import get as perfil_get
+from perfil_app import get as perfil_get, rutas_ext
 
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -69,11 +69,7 @@ def cfg():
         CONFIG.write_text(json.dumps({k: v for k, v in DEFAULT.items() if k not in RUTAS}, ensure_ascii=False, indent=1))
     except (OSError, ValueError):
         pass
-    try:
-        ext = json.loads((disco / "Sistema/Scripts/config.json").read_text(encoding="utf-8"))
-        c.update({k: v for k, v in ext.items() if isinstance(v, str)})
-    except (OSError, ValueError):
-        pass
+    c.update(rutas_ext(disco))
     # protegido siempre: lo que el gestor, las apps y las descargas usan en el EXT
     c["no_ordenar"] = list(c["no_ordenar"]) + [c[k] for k in ("sistema", "juegos", "bandeja", "descargas", "accesos")]
     _cfg_cache[:] = [time.time(), c]
@@ -320,13 +316,15 @@ def register(app, server_busy=lambda: True):
             est = json.loads(Path(c["gestor_estado"]).read_text())
         except (OSError, ValueError):
             est = None
-        return {"mac": _disco("/System/Volumes/Data") or _disco("/"), "ext": _disco(c["ext"]) if ext_ok else None,
+        return {"mac": _disco("/System/Volumes/Data") or _disco("/"), "ext": _disco(c["ext"]) if ext_ok else False,
                 "ext_conectado": ext_ok, "procesos": _procesos(c["procesos"], para_panel=True), "gestor_estado": est,
                 "gestor_log": log, "ahora": int(time.time())}
 
     @app.get("/api/mac/archivos", dependencies=[Depends(solo_mac_api)])
     def listar(request: Request, ruta: str = "", orden: str = "nombre"):
         _admin(request)
+        if not Path(cfg()["ext"]).is_dir():
+            return {"ext": False, "ruta": "", "items": [], "total": 0}
         e, p = _ext(), _en_ext(ruta)
         if not p.is_dir():
             raise HTTPException(404, "Esa carpeta ya no está")
@@ -412,6 +410,8 @@ def register(app, server_busy=lambda: True):
     @app.get("/api/mac/juegos", dependencies=[Depends(solo_mac_api)])
     def juegos(request: Request):
         _admin(request)
+        if not Path(cfg()["ext"]).is_dir():
+            return []
         return [{"nombre": p.stem, "ruta": str(p.relative_to(_ext())), "compilando": _compilando(p)} for p in _juegos()]
 
     @app.post("/api/mac/abrir", dependencies=[Depends(solo_mac_api)])
@@ -433,7 +433,7 @@ def register(app, server_busy=lambda: True):
         _admin(request)
         c = cfg()
         ext_ok = Path(c["ext"]).is_dir()
-        return {"mac": _disco("/System/Volumes/Data") or _disco("/"), "ext": _disco(c["ext"]) if ext_ok else None,
+        return {"mac": _disco("/System/Volumes/Data") or _disco("/"), "ext": _disco(c["ext"]) if ext_ok else False,
                 "memoria": _memoria(), "cpu": _cpu(), "bateria": _bateria(), "arranque": _arranque(),
                 "compilaciones": _compilaciones(), "modo": _modo().get("activo", False),
                 "despierto": bool(_vivo(_desp().get("pid"))), "moviendo": sum(t["estado"] == "moviendo" for t in TAREAS.values())}
@@ -446,6 +446,8 @@ def register(app, server_busy=lambda: True):
     @app.get("/api/mac/bandeja", dependencies=[Depends(solo_mac_api)])
     def ver_bandeja(request: Request):
         _admin(request)
+        if not Path(cfg()["ext"]).is_dir():
+            return []
         b, e = Path(cfg()["bandeja"]), _ext()
         if not b.is_dir():
             return []

@@ -447,7 +447,7 @@ def register(app):
     @app.get("/api/mac/juegos2", dependencies=[Depends(solo_mac_api)])
     def lista(request: Request):
         mac._admin(request)
-        return _lista()
+        return _lista() if Path(mac.cfg()["ext"]).is_dir() else []
 
     @app.get("/api/mac/juego/portada", dependencies=[Depends(solo_mac_api)])
     def portada(request: Request, ruta: str):

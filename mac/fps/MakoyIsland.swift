@@ -21,6 +21,12 @@ let logs = home.appendingPathComponent("Library/Logs/nxnative")
 let ajustes = home.appendingPathComponent("Library/Application Support/nxnative")
 let avisosURL = home.appendingPathComponent("Documents/Makoy/isla_avisos.jsonl")
 let juegosDir = URL(fileURLWithPath: "/Volumes/EXT/Juegos")
+// Sin el EXT conectado, la isla usa la copia local de sus scripts y accesos (mac/servidor/sin_ext.sh)
+func rutaEXT(_ rel: String) -> String {
+    let e = "/Volumes/EXT/" + rel
+    if FileManager.default.fileExists(atPath: e) { return e }
+    return home.appendingPathComponent("Library/Makoy/EXT/" + rel).path
+}
 let fpsRe = try! NSRegularExpression(pattern: #"\(([\d.]+) fps\)"#)
 // medidas exactas del notch de esta pantalla (en el Air M3: de 646 a 825 pt, 32 pt de alto). El centro del notch
 // no es el centro de la pantalla (735,5 frente a 735): usar el de la pantalla dejaba asomar 1 píxel por un lado
@@ -63,7 +69,7 @@ func abrirJuego(_ app: String) {
 
 func ponerModo(_ m: String) {  // Modo juego / Modo música: EXT/Sistema/Scripts/modo.sh
     let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/bash")
-    p.arguments = ["/Volumes/EXT/Sistema/Scripts/modo.sh", "alternar", m]; try? p.run()
+    p.arguments = [rutaEXT("Sistema/Scripts/modo.sh"), "alternar", m]; try? p.run()
 }
 
 func ejecutar(_ accion: String, _ v: String) {
@@ -835,7 +841,7 @@ struct Vista: View {
                 } else { Text("No está conectado").opacity(0.5) }
                 HStack(spacing: 6) {
                     Accion(icono: "externaldrive.fill", texto: "Abrir") { ejecutar("abrir", "/Volumes/EXT") }
-                    Accion(icono: "star.fill", texto: "Accesos") { ejecutar("abrir", "/Volumes/EXT/★ Accesos") }
+                    Accion(icono: "star.fill", texto: "Accesos") { ejecutar("abrir", accesosDir.path) }
                     Accion(icono: "eject.fill", texto: "Expulsar") { ejecutar("sh", "diskutil eject /Volumes/EXT") }
                 }
             }
@@ -932,7 +938,7 @@ struct Vista: View {
 let lateralActivo = true
 // Apps del ecosistema que ya se abren desde dentro de Makoy: no salen sueltas en la barra
 let appsDentroDeMakoy: Set<String> = ["Sede", "Arena", "Boveda", "Bóveda", "Caja", "Clientes", "Optimizador", "Instalador", "Actividad", "Chat", "Demos"]
-let accesosDir = URL(fileURLWithPath: "/Volumes/EXT/★ Accesos")
+var accesosDir: URL { URL(fileURLWithPath: rutaEXT("★ Accesos")) }
 let tipoArrastreAcceso = "local.makoy.island.access"
 struct Acceso: Identifiable, Equatable {
     let id: String
@@ -970,7 +976,7 @@ final class Lateral: ObservableObject {
     @Published var accesos: [Acceso] = []
     @Published private var abiertas: Set<String> = []
     @Published private var juegoActivo: String?
-    private let carpeta = accesosDir
+    private var carpeta: URL { accesosDir }
 
     func refrescar(juego: String?) {
         accesos = leerAccesos(en: carpeta)
@@ -1139,7 +1145,7 @@ struct VistaLateral: View {
 }
 
 // ---------------- lateral izquierdo: carpetas de ★ Carpetas, con archivos para arrastrar ----------------
-let carpetasDir = URL(fileURLWithPath: "/Volumes/EXT/★ Carpetas")
+var carpetasDir: URL { URL(fileURLWithPath: rutaEXT("★ Carpetas")) }
 
 final class Carpetas: ObservableObject {
     @Published var abierto = false
@@ -1680,5 +1686,5 @@ func vigilarExportar() {  // si cambia EXT/Música/Exportar, exportados.py pregu
     let d = "/Volumes/EXT/Mis archivos/Música/Exportar"
     guard let m = (try? FileManager.default.attributesOfItem(atPath: d))?[.modificationDate] as? Date, m > fechaExportar else { return }
     fechaExportar = m
-    let t = Process(); t.launchPath = "/usr/bin/python3"; t.arguments = ["/Volumes/EXT/Sistema/Scripts/exportados.py"]; try? t.run()
+    let t = Process(); t.launchPath = "/usr/bin/python3"; t.arguments = [rutaEXT("Sistema/Scripts/exportados.py")]; try? t.run()
 }

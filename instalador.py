@@ -35,7 +35,7 @@ import uuid
 from pathlib import Path
 
 from plataforma import es_mac, solo_mac_api
-from perfil_app import get as perfil_get
+from perfil_app import get as perfil_get, rutas_ext
 
 HOME = Path.home()
 REGISTRO = HOME / "Documents" / "Makoy" / "instalador.json"
@@ -85,10 +85,7 @@ _lock = threading.Lock()
 
 def _cfg():
     disco = Path(perfil_get("disco_externo"))
-    try:
-        return {"ext": str(disco), **json.loads((disco / "Sistema/Scripts/config.json").read_text(encoding="utf-8"))}
-    except (OSError, ValueError):
-        return {"ext": str(disco)}
+    return {"ext": str(disco), **rutas_ext(disco)}
 
 
 def destinos():

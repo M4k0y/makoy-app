@@ -115,3 +115,15 @@ def register(app):
         if not isinstance(datos, dict):
             raise HTTPException(400, "Formato no válido")
         return {"perfil": guardar(datos)}
+
+
+def rutas_ext(disco):
+    """La copia local aporta configuración, nunca sustituye al volumen de datos."""
+    for raiz in (disco, Path.home() / "Library/Makoy/EXT"):
+        try:
+            datos = json.loads((raiz / "Sistema/Scripts/config.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(datos, dict) and datos.get("ext", str(disco)) == str(disco):
+            return {k: v for k, v in datos.items() if isinstance(v, str) and v}
+    return {}

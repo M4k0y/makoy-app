@@ -91,7 +91,19 @@ def _builds():
 
 # id: (categoría, título, descripción, argv o función que lo devuelve, opciones)
 # opciones: confirmar (texto), siguiente (ids recomendados al acabar), suelto (se lanza y se deja corriendo)
+SERVIDOR = Path(__file__).resolve().parent / "mac/servidor"
+
 COMANDOS = {
+    "pesado_informe": ("Espacio", "Revisar traslado al EXT", "Tamaños, duplicados y OrbStack en el Mac servidor.",
+                       lambda: ["bash", str(SERVIDOR / "pesado_al_ext.sh")], {}),
+    "pesado_aplicar": ("Espacio", "Mover al EXT", "Godot y datos de PrismLauncher, nxnative y UnityHub.",
+                       lambda: ["bash", str(SERVIDOR / "pesado_al_ext.sh"), "--aplicar"],
+                       {"confirmar": "¿Mover en el Mac que sirve Makoy? Necesitarás el EXT para usarlos. Los originales irán a la Papelera."}),
+    "caches_informe": ("Espacio", "Revisar cachés", "Muestra tamaños y aplicaciones abiertas en el Mac servidor.",
+                       lambda: ["bash", str(SERVIDOR / "limpiar_caches.sh")], {}),
+    "caches_aplicar": ("Espacio", "Enviar cachés a la Papelera", "Omite aplicaciones abiertas.",
+                       lambda: ["bash", str(SERVIDOR / "limpiar_caches.sh"), "--aplicar"],
+                       {"confirmar": "¿Mover las cachés disponibles del Mac que sirve Makoy a su Papelera?"}),
     "gestor_arrancar": ("Juegos", "Arrancar el gestor", "Vuelve a poner en marcha el gestor de juegos si está parado.",
                         lambda: ["caffeinate", "-ims", "python3", "-I", os.path.join(_personal(), "gestor_juegos.py")],
                         {"suelto": True, "siguiente": ["gestor_log"], "si_no_corre": "gestor_juegos.py"}),
