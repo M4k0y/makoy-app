@@ -23,7 +23,7 @@ class IntegridadMiembros(unittest.TestCase):
     def setUpClass(cls):
         if "app" in sys.modules:
             raise RuntimeError("Ejecutar en un proceso nuevo para aislar todos los datos")
-        cls.home = tempfile.TemporaryDirectory(prefix="makoy-test-", dir="/tmp")
+        cls.home = tempfile.TemporaryDirectory(prefix="makoy-test-", dir=None if os.name == "nt" else "/tmp")
         cls.addClassCleanup(cls.home.cleanup)
         root = Path(cls.home.name)
         cls.home_patch = patch.object(Path, "home", return_value=root)

@@ -4,7 +4,7 @@
 # Antes, en el Mac mini: Ajustes del Sistema › General › Compartir › «Inicio de sesión remoto» activado.
 # Variables opcionales: MINI_USER (por defecto, el mismo usuario que aquí), MINI_HOST (Tailscale).
 set -u
-MINI_HOST="${MINI_HOST:-100.80.177.102}"
+MINI_HOST="${MINI_HOST:-mac-mini}"
 MINI_USER="${MINI_USER:-$USER}"
 MINI="$MINI_USER@$MINI_HOST"
 AQUI="$(cd "$(dirname "$0")" && pwd)"

@@ -6,7 +6,7 @@
 # Repetirlo es seguro: solo trae lo que cambió. No borra nada en el EXT ni en el Mac mini.
 # Para traer también apps pesadas: TAMBIEN="FL Studio 2026|Streamlabs Desktop" makoy-listo
 set -u
-MINI_HOST="${MINI_HOST:-100.80.177.102}"; MINI="${MINI_USER:-$USER}@$MINI_HOST"
+MINI_HOST="${MINI_HOST:-mac-mini}"; MINI="${MINI_USER:-$USER}@$MINI_HOST"
 MAKOY="$HOME/Makoy"; LOCAL="$HOME/Library/Makoy/EXT"; EXT=/Volumes/EXT
 DIARIO='Brave Browser|ChatGPT|Google Chrome|Spotify|Discord|WhatsApp|Telegram'"${TAMBIEN:+|$TAMBIEN}"
 export RSYNC_RSH="ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ConnectTimeout=10"

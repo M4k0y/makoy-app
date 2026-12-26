@@ -737,7 +737,7 @@ final class Chati: NSObject, NSApplicationDelegate, AVSpeechSynthesizerDelegate,
     }
 
     // MARK: Encargos al Mac mini (Sede de Makoy, motor Codex)
-    private let mini = "alvaroguevara@100.80.177.102"
+    private let mini = "usuario@mac-mini"
     private var esMini: Bool { (Host.current().localizedName ?? "").lowercased().contains("mini") }
     private var sondeo: Timer?
 
@@ -1566,7 +1566,7 @@ final class Chati: NSObject, NSApplicationDelegate, AVSpeechSynthesizerDelegate,
         // Asistente del Mac con permisos mínimos: abrir apps, buscar, leer y consultar; nada que borre o envíe.
         let cerebroDir = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/Makoy/Cerebro").path
         // Cada orden en su forma normal y en la que deja el hook de RTK («rtk df…»)
-        let ordenes = ["open -a", "mdfind", "top -l 1", "vm_stat", "df", "pmset -g batt", "ssh alvaroguevara@100.80.177.102 uptime"]
+        let ordenes = ["open -a", "mdfind", "top -l 1", "vm_stat", "df", "pmset -g batt", "ssh usuario@mac-mini uptime"]
         var permitidas = ["Read", "Grep", "Glob", "Bash(curl -s http://127.0.0.1:8765/api/*)", "Bash(rtk curl -s http://127.0.0.1:8765/api/*)"]
         for o in ordenes { for pre in ["", "rtk "] { permitidas += ["Bash(\(pre)\(o))", "Bash(\(pre)\(o) *)"] } }
         a += ["--allowedTools"] + permitidas

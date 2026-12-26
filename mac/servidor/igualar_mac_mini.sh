@@ -5,7 +5,7 @@
 # de pantalla, Dock, atajos de teclado, enlaces de apps que viven en el EXT y extensiones de VS Code.
 # No borra nada en ninguno de los dos Macs.
 set -u
-MINI_HOST="${MINI_HOST:-100.80.177.102}"
+MINI_HOST="${MINI_HOST:-mac-mini}"
 MINI_USER="${MINI_USER:-$USER}"
 MINI="$MINI_USER@$MINI_HOST"
 export RSYNC_RSH="ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o ConnectTimeout=10"
