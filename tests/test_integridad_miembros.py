@@ -7,6 +7,7 @@ import importlib
 import io
 import json
 import os
+import socket
 from pathlib import Path
 import sys
 import tempfile
@@ -35,7 +36,17 @@ class IntegridadMiembros(unittest.TestCase):
         with patch("threading.Thread.start"):
             cls.a = importlib.import_module("app")
         # Estas pruebas nunca deben publicar ni avisar a nadie.
-        for target in ("push.notify", "lylium.post_event", "socket.socket.connect"):
+        real_connect = socket.socket.connect
+
+        def only_local(sock, address):  # Windows usa una conexión local para crear el bucle asyncio
+            if isinstance(address, tuple) and address[0] in ("127.0.0.1", "::1"):
+                return real_connect(sock, address)
+            raise AssertionError("Efecto externo en una prueba")
+
+        connect = patch("socket.socket.connect", only_local)
+        connect.start()
+        cls.addClassCleanup(connect.stop)
+        for target in ("push.notify", "lylium.post_event"):
             blocker = patch(target, side_effect=AssertionError("Efecto externo en una prueba"))
             blocker.start()
             cls.addClassCleanup(blocker.stop)

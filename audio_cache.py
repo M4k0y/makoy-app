@@ -20,6 +20,7 @@ def _fresh(src, out):
 def ensure_audio_cache(src: Path, out: Path, codec_args, *, background=False, timeout=300):
     """Conserva la salida previa ante fallos y reutiliza el resultado entre oyentes."""
     src, out = Path(src), Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)  # en Windows resolve() cambia si la carpeta aún no existe
     key = out.resolve()
     with _condition:
         while key in _running:
