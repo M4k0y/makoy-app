@@ -14,7 +14,7 @@ import audio_cache
 
 class AudioCache(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='makoy-audio-cache-', dir='/tmp')
+        tmp = tempfile.TemporaryDirectory(prefix='makoy-audio-cache-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.src = self.root / 'tema.wav'

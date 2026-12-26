@@ -1,4 +1,5 @@
 """Publicaciones multimedia aisladas; conversores y avisos sustituidos."""
+import os
 import importlib.util
 import io
 import json
@@ -19,7 +20,7 @@ from PIL import Image
 
 class PublicacionesVideo(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-post-video-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-post-video-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.feed = []

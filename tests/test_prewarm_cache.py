@@ -1,4 +1,5 @@
 """Preparación de audio: sin hilos, iCloud ni ffmpeg reales."""
+import os
 import ast
 from pathlib import Path
 import subprocess
@@ -16,7 +17,7 @@ class FinishedLoop(Exception):
 
 class PrewarmCache(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='makoy-prewarm-', dir='/tmp')
+        tmp = tempfile.TemporaryDirectory(prefix='makoy-prewarm-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.project = self.root / 'persona' / 'proyecto'

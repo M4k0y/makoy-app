@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 
 class ConversionCache(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='makoy-conversion-', dir='/tmp')
+        tmp = tempfile.TemporaryDirectory(prefix='makoy-conversion-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         with patch.object(Path, 'home', return_value=self.root), \

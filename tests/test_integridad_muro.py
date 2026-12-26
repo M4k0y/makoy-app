@@ -1,4 +1,5 @@
 """Un muro ilegible no debe convertirse en un muro vacío y sobrescribirse."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 class IntegridadMuro(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-muro-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-muro-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         with patch.object(Path, 'home', return_value=Path(temp.name)):
             spec = importlib.util.spec_from_file_location(

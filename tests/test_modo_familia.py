@@ -1,4 +1,5 @@
 """Modo familia: quien tiene el permiso «familia» no ve publicaciones/comentarios sensibles, historias ni destacadas."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 class ModoFamilia(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-familia-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-familia-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         with patch.object(Path, 'home', return_value=Path(temp.name)):
             spec = importlib.util.spec_from_file_location('makoy_test_familia', Path(__file__).resolve().parents[1] / 'lylium.py')

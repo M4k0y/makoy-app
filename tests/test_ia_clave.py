@@ -1,4 +1,5 @@
 """Credencial y cuota de IA con clave inventada y proveedor sin red."""
+import os
 import io
 import importlib.util
 import json
@@ -18,7 +19,7 @@ class IAKey(unittest.TestCase):
         ia = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ia)
         self.ia = ia
-        temp = tempfile.TemporaryDirectory(prefix='makoy-ia-test-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-ia-test-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         for name, value in [('D', root), ('GKEY', root / 'gemini.key'),

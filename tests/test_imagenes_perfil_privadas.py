@@ -1,4 +1,5 @@
 """Las rutas directas de imagen deben respetar los espacios de perfiles."""
+import os
 import importlib.util
 import io
 from pathlib import Path
@@ -15,7 +16,7 @@ from PIL import Image
 
 class ImagenesPerfilPrivadas(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-perfil-privado-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-perfil-privado-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         cloud = self.root / 'cloud'

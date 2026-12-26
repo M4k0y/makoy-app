@@ -1,4 +1,5 @@
 """«Visto por» en publicaciones: una vez por persona, sin contar al autor, y solo el autor recibe la lista."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 class VistasMuro(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-vistas-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-vistas-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         with patch.object(Path, 'home', return_value=Path(temp.name)):
             spec = importlib.util.spec_from_file_location('makoy_test_vistas', Path(__file__).resolve().parents[1] / 'lylium.py')

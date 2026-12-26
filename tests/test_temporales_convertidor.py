@@ -1,4 +1,5 @@
 """Ciclo de temporales con process real, funciones aisladas y ningún proveedor."""
+import os
 import ast
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ from bloqueo import escribir_atomico
 
 class TemporalesConvertidor(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-convertidor-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-convertidor-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.job = {'id': 'ficticio', 'owner': 'ficticio', 'url': 'https://example.invalid/audio',

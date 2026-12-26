@@ -1,4 +1,5 @@
 """Regeneración tras recortar: función real sin recortes, hilos ni ffmpeg reales."""
+import os
 import ast
 from pathlib import Path
 import subprocess
@@ -10,7 +11,7 @@ from unittest.mock import patch
 
 class CacheTrasRecorte(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='makoy-cache-trim-', dir='/tmp')
+        tmp = tempfile.TemporaryDirectory(prefix='makoy-cache-trim-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(tmp.cleanup)
         self.src = Path(tmp.name) / 'tema.wav'
         self.src.write_bytes(b'recorte ficticio intacto')

@@ -1,4 +1,5 @@
 """Contrato de avance de Jam, solo en memoria y sin crear/publicar sesiones."""
+import os
 import time
 import copy
 import importlib.util
@@ -14,7 +15,7 @@ import jam
 
 class JamAdvance(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-jam-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-jam-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         with patch.object(Path, 'home', return_value=Path(temp.name)):
             spec = importlib.util.spec_from_file_location('makoy_test_jam_visibility', Path(__file__).resolve().parents[1] / 'lylium.py')

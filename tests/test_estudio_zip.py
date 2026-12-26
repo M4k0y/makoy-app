@@ -1,4 +1,5 @@
 """Descarga y cachés de proyectos con nube ficticia, sin audio real ni publicaciones."""
+import os
 import importlib.util
 from datetime import datetime
 import io
@@ -16,7 +17,7 @@ from fastapi.testclient import TestClient
 
 class ProjectZip(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-zip-test-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-zip-test-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         with patch.dict(sys.modules, {'nube': SimpleNamespace(ESTUDIO=self.root / 'estudio')}), \

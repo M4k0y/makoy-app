@@ -1,4 +1,5 @@
 """Notas musicales con nube/HOME ficticios y sin proveedores ni publicaciones."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 class NotasCanciones(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-notas-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-notas-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         (self.root / 'Documents' / 'Makoy').mkdir(parents=True)

@@ -1,4 +1,5 @@
 """Comentarios con minuto: metadatos ficticios y sin datos de la app real."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -13,7 +14,7 @@ from fastapi.testclient import TestClient
 
 class ComentariosTiempo(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory(prefix='makoy-comment-time-', dir='/tmp')
+        tmp = tempfile.TemporaryDirectory(prefix='makoy-comment-time-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         with patch.object(Path, 'home', return_value=self.root), \

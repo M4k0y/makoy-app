@@ -1,4 +1,5 @@
 """Archivos del sello público con proyecto simulado y almacenamiento temporal."""
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 
 class SelloFiles(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-sello-test-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-sello-test-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         # Importar tras fijar el HOME temporal; no anticipar el módulo en

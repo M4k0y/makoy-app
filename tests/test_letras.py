@@ -1,4 +1,5 @@
 """Letras bajo demanda con proyectos ficticios; sin IA ni fuentes externas."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 class Letras(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-letras-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-letras-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         with patch.object(Path, 'home', return_value=self.root), \

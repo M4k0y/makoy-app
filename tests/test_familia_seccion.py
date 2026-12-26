@@ -1,4 +1,5 @@
 """Sección Familia: solo familia y Álvaro; agenda compartida; medicinas privadas de cada uno."""
+import os
 import importlib.util
 import json
 from pathlib import Path
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient
 
 class SeccionFamilia(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-fam-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-fam-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         with patch.object(Path, 'home', return_value=Path(temp.name)):
             spec = importlib.util.spec_from_file_location('makoy_test_fam', Path(__file__).resolve().parents[1] / 'familia.py')

@@ -15,7 +15,7 @@ import consigna
 
 class Consigna(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-consigna-test-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-consigna-test-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         app = FastAPI()

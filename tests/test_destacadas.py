@@ -1,4 +1,5 @@
 """Destacadas con archivos ficticios: ninguna historia o publicación real."""
+import os
 import importlib.util
 import json
 from datetime import datetime, timedelta
@@ -15,7 +16,7 @@ from fastapi.testclient import TestClient
 
 class Destacadas(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory(prefix='makoy-destacadas-', dir='/tmp')
+        temp = tempfile.TemporaryDirectory(prefix='makoy-destacadas-', dir=None if os.name == 'nt' else '/tmp')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         cloud = self.root / 'cloud'
