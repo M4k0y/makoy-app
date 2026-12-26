@@ -8,3 +8,4 @@ segno
 pillow
 pywebpush
 PyYAML
+tzdata; sys_platform == "win32"
